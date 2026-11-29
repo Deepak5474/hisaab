@@ -14,6 +14,7 @@ import { AppLanguage, AppTheme, StaffMonthSummary } from "@/types/hisaab";
 
 interface SalarySlipModalProps {
   ownerName: string;
+  businessName?: string;
   summary: StaffMonthSummary;
   language: AppLanguage;
   theme: AppTheme;
@@ -22,6 +23,7 @@ interface SalarySlipModalProps {
 
 export function SalarySlipModal({
   ownerName,
+  businessName,
   summary,
   language,
   theme,
@@ -52,6 +54,7 @@ export function SalarySlipModal({
     try {
       const blob = await renderSalarySlipPng({
         ownerName,
+        businessName,
         summary,
         language,
         theme,
@@ -85,6 +88,7 @@ export function SalarySlipModal({
     setStatusMsg("");
     const slipText = buildSalarySlipText({
       ownerName,
+      businessName,
       summary,
       language,
       theme,
@@ -93,6 +97,7 @@ export function SalarySlipModal({
     try {
       const blob = await renderSalarySlipPng({
         ownerName,
+        businessName,
         summary,
         language,
         theme,
@@ -156,7 +161,11 @@ export function SalarySlipModal({
         {/* Visual Salary Slip Card */}
         <div className="h-glass-surface overflow-hidden">
           <div className="h-accent-btn px-4 py-3">
-            <p className="text-base font-black">₹ Hisaab • {t.slipHeading}</p>
+            <p className="text-base font-black">
+              {businessName
+                ? `${businessName} • ${t.slipHeading}`
+                : `₹ Hisaab • ${t.slipHeading}`}
+            </p>
             <p className="text-xs font-bold opacity-90">{monthLabel}</p>
           </div>
 
@@ -165,6 +174,11 @@ export function SalarySlipModal({
               <div>
                 <p className="text-[var(--h-muted)]">{t.slipOwner}</p>
                 <p className="font-bold text-[var(--h-text)]">{ownerName}</p>
+                {businessName && (
+                  <p className="text-[11px] text-[var(--h-muted)]">
+                    {businessName}
+                  </p>
+                )}
               </div>
               <div>
                 <p className="text-[var(--h-muted)]">{t.slipStaff}</p>

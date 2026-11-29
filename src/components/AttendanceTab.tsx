@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   CalendarCheck2,
   CalendarDays,
@@ -36,6 +36,7 @@ import { MonthNavigator } from "./MonthNavigator";
 import { StaffMonthSummary } from "./StaffMonthSummary";
 
 export type AttendanceSubView = "calendar" | "haziri" | "summary";
+const VIEW_ORDER: AttendanceSubView[] = ["calendar", "haziri", "summary"];
 
 interface AttendanceTabProps {
   data: HisaabData;
@@ -83,6 +84,18 @@ export function AttendanceTab({
   const [editingDate, setEditingDate] = useState<string | null>(null);
   const [draftStatus, setDraftStatus] = useState<AttendanceStatus>("present");
   const [draftNote, setDraftNote] = useState("");
+
+  // Swipe gesture state
+  const swipeTouchRef = useRef<{
+    x: number;
+    y: number;
+    lockedAxis: "none" | "x" | "y";
+    ignore: boolean;
+  } | null>(null);
+  const [dragPx, setDragPx] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const activeIndex = Math.max(0, VIEW_ORDER.indexOf(subView));
 
   const activeStaff =
     data.staff.find((s) => s.id === selectedStaffId) ?? data.staff[0];
@@ -218,6 +231,67 @@ export function AttendanceTab({
     ? getStatusThemeClasses(todayRecord.status, data.theme)
     : null;
 
+  const handleSwipeStart = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    const target = e.target as HTMLElement | null;
+    const hScrollEl = target?.closest('[data-hscroll="true"]');
+    const shouldIgnore =
+      Boolean(hScrollEl) &&
+      (hScrollEl as HTMLElement).scrollWidth >
+        (hScrollEl as HTMLElement).clientWidth + 2;
+
+    swipeTouchRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      lockedAxis: "none",
+      ignore: shouldIgnore,
+    };
+    setDragPx(0);
+    setIsDragging(false);
+  };
+
+  const handleSwipeMove = (e: React.TouchEvent) => {
+    const state = swipeTouchRef.current;
+    if (!state || state.ignore) return;
+
+    const touch = e.touches[0];
+    const dx = touch.clientX - state.x;
+    const dy = touch.clientY - state.y;
+
+    if (state.lockedAxis === "none") {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      state.lockedAxis =
+        Math.abs(dx) > Math.abs(dy) * 1.15 ? "x" : "y";
+    }
+
+    if (state.lockedAxis !== "x") return;
+
+    setIsDragging(true);
+    // Dampen drag at outer edges
+    let clamped = dx;
+    if (
+      (activeIndex === 0 && dx > 0) ||
+      (activeIndex === VIEW_ORDER.length - 1 && dx < 0)
+    ) {
+      clamped = dx * 0.25;
+    }
+    setDragPx(clamped);
+  };
+
+  const handleSwipeEnd = () => {
+    const state = swipeTouchRef.current;
+    if (state && !state.ignore && state.lockedAxis === "x") {
+      if (dragPx < -55 && activeIndex < VIEW_ORDER.length - 1) {
+        onChangeSubView(VIEW_ORDER[activeIndex + 1]);
+      } else if (dragPx > 55 && activeIndex > 0) {
+        onChangeSubView(VIEW_ORDER[activeIndex - 1]);
+      }
+    }
+    swipeTouchRef.current = null;
+    setIsDragging(false);
+    setDragPx(0);
+  };
+
   return (
     <div className="space-y-4">
       {/* Admin Unlock Indicator */}
@@ -248,325 +322,369 @@ export function AttendanceTab({
         </div>
       )}
 
-      {/* Sub-view Switcher: Calendar | Aaj ki Haziri | Summary */}
-      <div className="h-glass-surface grid grid-cols-3 gap-1.5 p-1.5">
-        <button
-          type="button"
-          onClick={() => onChangeSubView("calendar")}
-          className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition active:scale-95 ${
-            subView === "calendar"
-              ? "h-accent-btn shadow-sm"
-              : "text-[var(--h-text-2)] hover:opacity-80"
-          }`}
-        >
-          <CalendarDays className="h-4 w-4" />
-          <span>{t.subCalendar}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onChangeSubView("haziri")}
-          className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition active:scale-95 ${
-            subView === "haziri"
-              ? "h-accent-btn shadow-sm"
-              : "text-[var(--h-text-2)] hover:opacity-80"
-          }`}
-        >
-          <UserCheck className="h-4 w-4" />
-          <span>{t.subHaziri}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onChangeSubView("summary")}
-          className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition active:scale-95 ${
-            subView === "summary"
-              ? "h-accent-btn shadow-sm"
-              : "text-[var(--h-text-2)] hover:opacity-80"
-          }`}
-        >
-          <TableProperties className="h-4 w-4" />
-          <span>{t.subSummary}</span>
-        </button>
-      </div>
-
-      {/* View 1: Aaj ki Haziri */}
-      {subView === "haziri" && (
-        <div key="sub-haziri" className="h-animate-tab">
-          <AajKiHaziri
-            staff={data.staff}
-            staffAttendance={data.staffAttendance}
-            language={data.language}
-            theme={data.theme}
-            onSaveDay={onSaveDay}
-            onDeleteDay={onDeleteDay}
-          />
-        </div>
-      )}
-
-      {/* View 2: Month Summary Table */}
-      {subView === "summary" && (
-        <div key="sub-summary" className="h-animate-tab space-y-4">
-          <MonthNavigator
-            year={year}
-            monthIndex={monthIndex}
-            onPrev={() => handleShiftMonth(-1)}
-            onNext={() => handleShiftMonth(1)}
-            onJumpToday={handleJumpToday}
-            showTodayButton={!isCurrentMonth}
-          />
-          <StaffMonthSummary
-            data={data}
-            monthKey={monthKey}
-            daysInMonth={daysInMonth}
-            onSelectStaffCalendar={(staffId) => {
-              onSelectStaff(staffId);
-              onChangeSubView("calendar");
-            }}
-          />
-        </div>
-      )}
-
-      {/* View 3: Individual Staff Calendar */}
-      {subView === "calendar" && activeStaff && (
-        <div key="sub-calendar" className="h-animate-tab space-y-4">
-          {/* Staff Selector */}
-          <div className="h-glass-surface p-3">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--h-muted)]">
-                {t.selectStaff}
-              </span>
-              {activeStaff.monthlySalary ? (
-                <span className="text-[11px] font-semibold text-[var(--h-accent-text)]">
-                  Salary: {formatINR(activeStaff.monthlySalary)}/mo
-                </span>
-              ) : null}
-            </div>
-
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {data.staff.map((member) => {
-                const isSelected = member.id === activeStaff.id;
-                return (
-                  <button
-                    key={member.id}
-                    type="button"
-                    onClick={() => onSelectStaff(member.id)}
-                    className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-bold transition active:scale-95 ${
-                      isSelected
-                        ? "h-accent-pill"
-                        : "h-subtle text-[var(--h-text-2)]"
-                    }`}
-                  >
-                    {member.name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Big Today Quick Action */}
+      {/* 3 Tabs with Moving Underline */}
+      <div className="h-glass-surface relative overflow-hidden p-1">
+        <div className="grid grid-cols-3">
           <button
             type="button"
-            onClick={() => openDayEditor(todayKey)}
-            className="h-glass-surface flex w-full items-center justify-between gap-3 px-4 py-4 text-left transition active:scale-[0.98]"
+            onClick={() => onChangeSubView("calendar")}
+            className={`relative z-10 flex min-h-[44px] items-center justify-center gap-1.5 px-2 text-xs font-bold transition-colors ${
+              subView === "calendar"
+                ? "text-[var(--h-accent-text)]"
+                : "text-[var(--h-muted)] hover:text-[var(--h-text)]"
+            }`}
           >
-            <div className="flex items-center gap-3.5">
-              <div className="h-accent-btn flex h-12 w-12 shrink-0 items-center justify-center rounded-xl">
-                <CalendarCheck2 className="h-6 w-6" />
-              </div>
-              <div>
-                <p className="text-base font-bold text-[var(--h-text)]">
-                  {t.todayAttendanceFor(activeStaff.name)}
-                </p>
-                <p className="text-xs text-[var(--h-text-2)]">
-                  {todayRecord
-                    ? `${t.markedLabel}: ${getStatusLabel(
-                        todayRecord.status,
-                        data.language
-                      )}${todayRecord.note ? ` • ${todayRecord.note}` : ""}`
-                    : t.tapToMarkToday}
-                </p>
-              </div>
-            </div>
-            {todayRecord && todayCls ? (
-              <span
-                className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold ${todayCls.badgeBg}`}
-              >
-                {getStatusLabel(todayRecord.status, data.language)}
-              </span>
-            ) : (
-              <span className="h-accent-btn shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold">
-                {t.markNow}
-              </span>
-            )}
+            <CalendarDays className="h-4 w-4" />
+            <span>{t.subCalendar}</span>
           </button>
 
-          {/* Month Switcher */}
-          <MonthNavigator
-            year={year}
-            monthIndex={monthIndex}
-            onPrev={() => handleShiftMonth(-1)}
-            onNext={() => handleShiftMonth(1)}
-            onJumpToday={handleJumpToday}
-            showTodayButton={!isCurrentMonth}
-          />
+          <button
+            type="button"
+            onClick={() => onChangeSubView("haziri")}
+            className={`relative z-10 flex min-h-[44px] items-center justify-center gap-1.5 px-2 text-xs font-bold transition-colors ${
+              subView === "haziri"
+                ? "text-[var(--h-accent-text)]"
+                : "text-[var(--h-muted)] hover:text-[var(--h-text)]"
+            }`}
+          >
+            <UserCheck className="h-4 w-4" />
+            <span>{t.subHaziri}</span>
+          </button>
 
-          {/* Monthly Totals Card */}
-          <div className="h-glass-surface p-4">
-            <div className="flex items-baseline justify-between border-b border-[var(--h-border)] pb-3">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-[var(--h-muted)]">
-                  {t.workingDaysLabel(activeStaff.name)}
-                </p>
-                <p className="text-[11px] text-[var(--h-muted)]">
-                  {t.workingDaysFormula}
-                </p>
-              </div>
-              <div className="text-right">
-                <span className="text-3xl font-extrabold text-[var(--h-accent-text)]">
-                  {formatDaysCount(staffSummary?.workingDays ?? 0)}
-                </span>
-                <span className="ml-1 text-sm font-medium text-[var(--h-muted)]">
-                  / {daysInMonth} din
-                </span>
-              </div>
-            </div>
+          <button
+            type="button"
+            onClick={() => onChangeSubView("summary")}
+            className={`relative z-10 flex min-h-[44px] items-center justify-center gap-1.5 px-2 text-xs font-bold transition-colors ${
+              subView === "summary"
+                ? "text-[var(--h-accent-text)]"
+                : "text-[var(--h-muted)] hover:text-[var(--h-text)]"
+            }`}
+          >
+            <TableProperties className="h-4 w-4" />
+            <span>{t.subSummary}</span>
+          </button>
+        </div>
 
-            {staffSummary?.payableAmount !== null &&
-              staffSummary?.payableAmount !== undefined && (
-                <div className="h-accent-pill mt-2.5 flex items-center justify-between rounded-xl px-3 py-2">
-                  <span className="text-xs font-semibold">
-                    {t.payableThisMonth}
-                  </span>
-                  <span className="text-base font-extrabold">
-                    {formatINR(staffSummary.payableAmount)}
-                  </span>
-                </div>
-              )}
+        {/* Moving Underline Indicator */}
+        <div
+          aria-hidden="true"
+          style={{
+            width: "33.3333%",
+            transform: `translateX(${activeIndex * 100}%)`,
+            backgroundColor: "var(--h-accent)",
+          }}
+          className="h-[3px] rounded-full transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+        />
+      </div>
 
-            <div className="mt-3 grid grid-cols-5 gap-1.5">
-              {ATTENDANCE_STATUSES.map((status) => {
-                const cls = getStatusThemeClasses(status.value, data.theme);
-                return (
-                  <div
-                    key={status.value}
-                    className={`flex flex-col items-center rounded-xl border px-1 py-2 text-center ${cls.cellBg} ${cls.cellBorder}`}
-                  >
-                    <span className={`text-lg font-extrabold ${cls.cellText}`}>
-                      {statusCountMap[status.value]}
+      {/* Swipeable Horizontal Track */}
+      <div
+        className="overflow-hidden"
+        onTouchStart={handleSwipeStart}
+        onTouchMove={handleSwipeMove}
+        onTouchEnd={handleSwipeEnd}
+      >
+        <div
+          style={{
+            transform: `translateX(calc(-${activeIndex * (100 / 3)}% + ${dragPx}px))`,
+          }}
+          className={`flex w-[300%] items-start ${
+            isDragging
+              ? ""
+              : "transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          }`}
+        >
+          {/* Pane 1: Calendar */}
+          <div className="w-1/3 shrink-0 space-y-4">
+            {activeStaff && (
+              <>
+                <div className="h-glass-surface p-3">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--h-muted)]">
+                      {t.selectStaff}
                     </span>
-                    <span className="mt-0.5 text-[10px] font-semibold leading-tight text-[var(--h-text)]">
-                      {getStatusLabel(status.value, data.language)}
-                    </span>
+                    {activeStaff.monthlySalary ? (
+                      <span className="text-[11px] font-semibold text-[var(--h-accent-text)]">
+                        Salary: {formatINR(activeStaff.monthlySalary)}/mo
+                      </span>
+                    ) : null}
                   </div>
-                );
-              })}
-            </div>
+
+                  <div
+                    data-hscroll="true"
+                    className="flex gap-2 overflow-x-auto pb-1"
+                  >
+                    {data.staff.map((member) => {
+                      const isSelected = member.id === activeStaff.id;
+                      return (
+                        <button
+                          key={member.id}
+                          type="button"
+                          onClick={() => onSelectStaff(member.id)}
+                          className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-bold transition active:scale-95 ${
+                            isSelected
+                              ? "h-accent-pill"
+                              : "h-subtle text-[var(--h-text-2)]"
+                          }`}
+                        >
+                          {member.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => openDayEditor(todayKey)}
+                  className="h-glass-surface flex w-full items-center justify-between gap-3 px-4 py-4 text-left transition active:scale-[0.98]"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <div className="h-accent-btn flex h-12 w-12 shrink-0 items-center justify-center rounded-xl">
+                      <CalendarCheck2 className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <p className="text-base font-bold text-[var(--h-text)]">
+                        {t.todayAttendanceFor(activeStaff.name)}
+                      </p>
+                      <p className="text-xs text-[var(--h-text-2)]">
+                        {todayRecord
+                          ? `${t.markedLabel}: ${getStatusLabel(
+                              todayRecord.status,
+                              data.language
+                            )}${todayRecord.note ? ` • ${todayRecord.note}` : ""}`
+                          : t.tapToMarkToday}
+                      </p>
+                    </div>
+                  </div>
+                  {todayRecord && todayCls ? (
+                    <span
+                      className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold ${todayCls.badgeBg}`}
+                    >
+                      {getStatusLabel(todayRecord.status, data.language)}
+                    </span>
+                  ) : (
+                    <span className="h-accent-btn shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold">
+                      {t.markNow}
+                    </span>
+                  )}
+                </button>
+
+                <MonthNavigator
+                  year={year}
+                  monthIndex={monthIndex}
+                  onPrev={() => handleShiftMonth(-1)}
+                  onNext={() => handleShiftMonth(1)}
+                  onJumpToday={handleJumpToday}
+                  showTodayButton={!isCurrentMonth}
+                />
+
+                <div className="h-glass-surface p-4">
+                  <div className="flex items-baseline justify-between border-b border-[var(--h-border)] pb-3">
+                    <div>
+                      <p className="text-xs font-medium uppercase tracking-wider text-[var(--h-muted)]">
+                        {t.workingDaysLabel(activeStaff.name)}
+                      </p>
+                      <p className="text-[11px] text-[var(--h-muted)]">
+                        {t.workingDaysFormula}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-3xl font-extrabold text-[var(--h-accent-text)]">
+                        {formatDaysCount(staffSummary?.workingDays ?? 0)}
+                      </span>
+                      <span className="ml-1 text-sm font-medium text-[var(--h-muted)]">
+                        / {daysInMonth} din
+                      </span>
+                    </div>
+                  </div>
+
+                  {staffSummary?.payableAmount !== null &&
+                    staffSummary?.payableAmount !== undefined && (
+                      <div className="h-accent-pill mt-2.5 flex items-center justify-between rounded-xl px-3 py-2">
+                        <span className="text-xs font-semibold">
+                          {t.payableThisMonth}
+                        </span>
+                        <span className="text-base font-extrabold">
+                          {formatINR(staffSummary.payableAmount)}
+                        </span>
+                      </div>
+                    )}
+
+                  <div className="mt-3 grid grid-cols-5 gap-1.5">
+                    {ATTENDANCE_STATUSES.map((status) => {
+                      const cls = getStatusThemeClasses(
+                        status.value,
+                        data.theme
+                      );
+                      return (
+                        <div
+                          key={status.value}
+                          className={`flex flex-col items-center rounded-xl border px-1 py-2 text-center ${cls.cellBg} ${cls.cellBorder}`}
+                        >
+                          <span
+                            className={`text-lg font-extrabold ${cls.cellText}`}
+                          >
+                            {statusCountMap[status.value]}
+                          </span>
+                          <span className="mt-0.5 text-[10px] font-semibold leading-tight text-[var(--h-text)]">
+                            {getStatusLabel(status.value, data.language)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="h-glass-surface p-3">
+                  <div className="mb-2 grid grid-cols-7 gap-1.5 text-center">
+                    {WEEKDAY_LABELS.map((dayName) => (
+                      <div
+                        key={dayName}
+                        className="py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--h-muted)]"
+                      >
+                        {dayName}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-7 gap-1.5">
+                    {calendarCells.map((cell, index) => {
+                      if (!cell) {
+                        return (
+                          <div
+                            key={`empty-${index}`}
+                            className="aspect-square"
+                          />
+                        );
+                      }
+
+                      const record = activeAttendance[cell.dateKey];
+                      const meta = record
+                        ? ATTENDANCE_STATUSES.find(
+                            (s) => s.value === record.status
+                          )
+                        : null;
+                      const cls = record
+                        ? getStatusThemeClasses(record.status, data.theme)
+                        : null;
+                      const isToday = cell.dateKey === todayKey;
+
+                      return (
+                        <button
+                          key={cell.dateKey}
+                          type="button"
+                          onClick={() => openDayEditor(cell.dateKey)}
+                          aria-label={`${cell.dateKey}${
+                            meta ? ` ${meta.label}` : ""
+                          }`}
+                          style={
+                            isToday
+                              ? { boxShadow: "0 0 0 2px var(--h-accent)" }
+                              : undefined
+                          }
+                          className={`relative flex aspect-square flex-col items-center justify-center rounded-xl border transition active:scale-95 ${
+                            cls
+                              ? `${cls.cellBg} ${cls.cellBorder}`
+                              : "h-subtle text-[var(--h-text-2)]"
+                          }`}
+                        >
+                          <span
+                            className={`text-sm font-bold leading-none ${
+                              cls ? cls.cellText : "text-[var(--h-text-2)]"
+                            }`}
+                          >
+                            {cell.day}
+                          </span>
+
+                          {meta && cls ? (
+                            <span
+                              className={`mt-1 text-[10px] font-extrabold leading-none ${cls.cellText}`}
+                            >
+                              {meta.shortLabel}
+                            </span>
+                          ) : (
+                            <span className="mt-1 text-[10px] leading-none text-[var(--h-muted)]">
+                              •
+                            </span>
+                          )}
+
+                          {record?.note && (
+                            <span
+                              title={record.note}
+                              style={{ backgroundColor: "var(--h-text)" }}
+                              className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full opacity-80"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 border-t border-[var(--h-border)] pt-2.5 text-[11px] text-[var(--h-muted)]">
+                    {ATTENDANCE_STATUSES.map((item) => {
+                      const cls = getStatusThemeClasses(item.value, data.theme);
+                      return (
+                        <div
+                          key={item.value}
+                          className="flex items-center gap-1.5"
+                        >
+                          <span
+                            className={`h-2.5 w-2.5 rounded-full ${cls.dotBg}`}
+                          />
+                          <span>
+                            {getStatusLabel(item.value, data.language)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        style={{ backgroundColor: "var(--h-text)" }}
+                        className="h-1.5 w-1.5 rounded-full opacity-80"
+                      />
+                      <span>{t.noteLabel}</span>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
-          {/* Monthly Calendar */}
-          <div className="h-glass-surface p-3">
-            <div className="mb-2 grid grid-cols-7 gap-1.5 text-center">
-              {WEEKDAY_LABELS.map((dayName) => (
-                <div
-                  key={dayName}
-                  className="py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--h-muted)]"
-                >
-                  {dayName}
-                </div>
-              ))}
-            </div>
+          {/* Pane 2: Aaj ki Haziri */}
+          <div className="w-1/3 shrink-0">
+            <AajKiHaziri
+              staff={data.staff}
+              staffAttendance={data.staffAttendance}
+              language={data.language}
+              theme={data.theme}
+              onSaveDay={onSaveDay}
+              onDeleteDay={onDeleteDay}
+            />
+          </div>
 
-            <div className="grid grid-cols-7 gap-1.5">
-              {calendarCells.map((cell, index) => {
-                if (!cell) {
-                  return (
-                    <div key={`empty-${index}`} className="aspect-square" />
-                  );
-                }
-
-                const record = activeAttendance[cell.dateKey];
-                const meta = record
-                  ? ATTENDANCE_STATUSES.find((s) => s.value === record.status)
-                  : null;
-                const cls = record
-                  ? getStatusThemeClasses(record.status, data.theme)
-                  : null;
-                const isToday = cell.dateKey === todayKey;
-
-                return (
-                  <button
-                    key={cell.dateKey}
-                    type="button"
-                    onClick={() => openDayEditor(cell.dateKey)}
-                    aria-label={`${cell.dateKey}${
-                      meta ? ` ${meta.label}` : ""
-                    }`}
-                    style={
-                      isToday
-                        ? { boxShadow: "0 0 0 2px var(--h-accent)" }
-                        : undefined
-                    }
-                    className={`relative flex aspect-square flex-col items-center justify-center rounded-xl border transition active:scale-95 ${
-                      cls
-                        ? `${cls.cellBg} ${cls.cellBorder}`
-                        : "h-subtle text-[var(--h-text-2)]"
-                    }`}
-                  >
-                    <span
-                      className={`text-sm font-bold leading-none ${
-                        cls ? cls.cellText : "text-[var(--h-text-2)]"
-                      }`}
-                    >
-                      {cell.day}
-                    </span>
-
-                    {meta && cls ? (
-                      <span
-                        className={`mt-1 text-[10px] font-extrabold leading-none ${cls.cellText}`}
-                      >
-                        {meta.shortLabel}
-                      </span>
-                    ) : (
-                      <span className="mt-1 text-[10px] leading-none text-[var(--h-muted)]">
-                        •
-                      </span>
-                    )}
-
-                    {record?.note && (
-                      <span
-                        title={record.note}
-                        style={{ backgroundColor: "var(--h-text)" }}
-                        className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full opacity-80"
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Compact Color Legend */}
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 border-t border-[var(--h-border)] pt-2.5 text-[11px] text-[var(--h-muted)]">
-              {ATTENDANCE_STATUSES.map((item) => {
-                const cls = getStatusThemeClasses(item.value, data.theme);
-                return (
-                  <div key={item.value} className="flex items-center gap-1.5">
-                    <span className={`h-2.5 w-2.5 rounded-full ${cls.dotBg}`} />
-                    <span>{getStatusLabel(item.value, data.language)}</span>
-                  </div>
-                );
-              })}
-              <div className="flex items-center gap-1.5">
-                <span
-                  style={{ backgroundColor: "var(--h-text)" }}
-                  className="h-1.5 w-1.5 rounded-full opacity-80"
-                />
-                <span>{t.noteLabel}</span>
-              </div>
-            </div>
+          {/* Pane 3: Month Summary */}
+          <div className="w-1/3 shrink-0 space-y-4">
+            <MonthNavigator
+              year={year}
+              monthIndex={monthIndex}
+              onPrev={() => handleShiftMonth(-1)}
+              onNext={() => handleShiftMonth(1)}
+              onJumpToday={handleJumpToday}
+              showTodayButton={!isCurrentMonth}
+            />
+            <StaffMonthSummary
+              data={data}
+              monthKey={monthKey}
+              daysInMonth={daysInMonth}
+              onSelectStaffCalendar={(staffId) => {
+                onSelectStaff(staffId);
+                onChangeSubView("calendar");
+              }}
+            />
           </div>
         </div>
-      )}
+      </div>
 
       {/* Bottom Sheet Modal for Marking Day */}
       {editingDate && activeStaff && (

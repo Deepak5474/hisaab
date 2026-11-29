@@ -28,6 +28,7 @@ import { StaffDetailView } from "./StaffDetailView";
 
 interface StaffTabProps {
   ownerName: string;
+  businessName?: string;
   staff: StaffMember[];
   staffAttendance: Record<string, Record<string, AttendanceRecord>>;
   advances: AdvanceRecord[];
@@ -79,6 +80,7 @@ interface StaffTabProps {
 
 export function StaffTab({
   ownerName,
+  businessName,
   staff,
   staffAttendance,
   advances,
@@ -118,6 +120,7 @@ export function StaffTab({
     return (
       <StaffDetailView
         ownerName={ownerName}
+        businessName={businessName}
         member={detailMember}
         attendanceRecords={staffAttendance[detailMember.id]}
         advances={advances}

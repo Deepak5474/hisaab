@@ -37,6 +37,7 @@ import { SalarySlipModal } from "./SalarySlipModal";
 
 interface StaffDetailViewProps {
   ownerName: string;
+  businessName?: string;
   member: StaffMember;
   attendanceRecords: Record<string, AttendanceRecord> | undefined;
   advances: AdvanceRecord[];
@@ -73,6 +74,7 @@ interface StaffDetailViewProps {
 
 export function StaffDetailView({
   ownerName,
+  businessName,
   member,
   attendanceRecords,
   advances,
@@ -709,6 +711,7 @@ export function StaffDetailView({
       {showSlipModal && (
         <SalarySlipModal
           ownerName={ownerName}
+          businessName={businessName}
           summary={summary}
           language={language}
           theme={theme}

@@ -83,7 +83,7 @@ export function StaffMonthSummary({
 
       {/* Staff Summary Table */}
       <div className="h-glass-surface overflow-hidden">
-        <div className="overflow-x-auto">
+        <div data-hscroll="true" className="overflow-x-auto">
           <table className="w-full min-w-[600px] border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-[var(--h-border)] text-[11px] font-bold uppercase tracking-wide text-[var(--h-muted)]">
@@ -200,7 +200,8 @@ export function StaffMonthSummary({
 
       {slipSummary && (
         <SalarySlipModal
-          ownerName={data.security?.ownerName ?? "Owner"}
+          ownerName={data.profile.ownerName || data.security?.ownerName || "Owner"}
+          businessName={data.profile.businessName}
           summary={slipSummary}
           language={data.language}
           theme={data.theme}

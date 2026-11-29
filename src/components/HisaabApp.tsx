@@ -5,7 +5,7 @@ import {
   BellRing,
   CalendarDays,
   IndianRupee,
-  Settings,
+  Menu,
   Users,
   WifiOff,
 } from "lucide-react";
@@ -21,6 +21,7 @@ import {
 } from "@/lib/storage";
 import { THEME_MAP } from "@/lib/themes";
 import {
+  AdminProfile,
   AppLanguage,
   AppTab,
   AppTheme,
@@ -35,7 +36,7 @@ import { AttendanceSubView, AttendanceTab } from "./AttendanceTab";
 import { KharchaTab } from "./KharchaTab";
 import { PinLockScreen } from "./PinLockScreen";
 import { PinSetupScreen } from "./PinSetupScreen";
-import { SettingsTab } from "./SettingsTab";
+import { SideMenuDrawer } from "./SideMenuDrawer";
 import { StaffTab } from "./StaffTab";
 
 const BACKGROUND_LOCK_MS = 2 * 60 * 1000; // 2 minutes
@@ -68,6 +69,7 @@ export function HisaabApp() {
   const [hydrated, setHydrated] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
 
+  const [isSideMenuOpen, setIsSideMenuOpen] = useState(false);
   const [isAppLocked, setIsAppLocked] = useState(true);
   const [adminUnlockedUntil, setAdminUnlockedUntil] = useState<number | null>(
     null
@@ -124,6 +126,7 @@ export function HisaabApp() {
       backgroundTimestampRef.current = null;
       if (hiddenAt !== null && Date.now() - hiddenAt >= BACKGROUND_LOCK_MS) {
         setIsAppLocked(true);
+        setIsSideMenuOpen(false);
         setAdminUnlockedUntil(null);
         setPendingAdminAction(null);
       }
@@ -540,6 +543,7 @@ export function HisaabApp() {
     applyThemeToDocument(fresh.theme);
     setSelectedStaffId(fresh.staff[0]?.id ?? DEFAULT_MAIN_STAFF_ID);
     setAdminUnlockedUntil(null);
+    setIsSideMenuOpen(false);
     setIsAppLocked(false);
   };
 
@@ -547,6 +551,24 @@ export function HisaabApp() {
     updateData((prev) => ({
       ...prev,
       security: nextSecurity,
+      profile: {
+        ...prev.profile,
+        ownerName: nextSecurity.ownerName,
+      },
+    }));
+  };
+
+  const handleUpdateProfile = (nextProfile: AdminProfile) => {
+    updateData((prev) => ({
+      ...prev,
+      profile: nextProfile,
+      security: prev.security
+        ? {
+            ...prev.security,
+            ownerName: nextProfile.ownerName,
+            updatedAt: nextProfile.updatedAt,
+          }
+        : null,
     }));
   };
 
@@ -630,7 +652,7 @@ export function HisaabApp() {
 
   const tabMeta: Record<AppTab, { title: string; subtitle: string }> = {
     attendance: {
-      title: t.tabAttendanceTitle,
+      title: data.profile.businessName || t.tabAttendanceTitle,
       subtitle: t.tabAttendanceSubtitle,
     },
     staff: {
@@ -641,27 +663,37 @@ export function HisaabApp() {
       title: t.tabKharchaTitle,
       subtitle: t.tabKharchaSubtitle,
     },
-    settings: {
-      title: t.tabSettingsTitle,
-      subtitle: t.tabSettingsSubtitle,
-    },
   };
 
   return (
     <div className="min-h-dvh text-[var(--h-text)]">
       <div className="h-shell mx-auto flex min-h-dvh max-w-md flex-col border-x">
-        {/* Top App Header */}
+        {/* Top App Header with Top-Left Menu / Profile Button */}
         <header className="h-glass-bar sticky top-0 z-30 border-b px-4 py-3">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="h-accent-btn flex h-9 w-9 items-center justify-center rounded-xl text-lg font-black shadow-sm">
-                ₹
-              </div>
-              <div>
-                <h1 className="text-lg font-extrabold leading-tight tracking-tight text-[var(--h-text)]">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setIsSideMenuOpen(true)}
+                aria-label="Open menu and settings"
+                className="h-subtle flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border text-[var(--h-text)] transition active:scale-95"
+              >
+                {data.profile.photoDataUrl ? (
+                  <img
+                    src={data.profile.photoDataUrl}
+                    alt={data.profile.ownerName}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <Menu className="h-5 w-5" />
+                )}
+              </button>
+
+              <div className="min-w-0">
+                <h1 className="truncate text-lg font-extrabold leading-tight tracking-tight text-[var(--h-text)]">
                   {tabMeta[activeTab].title}
                 </h1>
-                <p className="text-[11px] font-medium text-[var(--h-muted)]">
+                <p className="truncate text-[11px] font-medium text-[var(--h-muted)]">
                   {tabMeta[activeTab].subtitle}
                 </p>
               </div>
@@ -674,13 +706,13 @@ export function HisaabApp() {
                   borderColor: "var(--h-warn-border)",
                   color: "var(--h-warn-text)",
                 }}
-                className="flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold"
+                className="flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold"
               >
                 <WifiOff className="h-3 w-3" />
                 {t.offlineBadge}
               </span>
             ) : (
-              <span className="h-accent-pill rounded-full px-2.5 py-1 text-[11px] font-semibold">
+              <span className="h-accent-pill shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold">
                 {t.localSavedBadge}
               </span>
             )}
@@ -737,7 +769,8 @@ export function HisaabApp() {
 
             {activeTab === "staff" && (
               <StaffTab
-                ownerName={data.security.ownerName}
+                ownerName={data.profile.ownerName || data.security.ownerName}
+                businessName={data.profile.businessName}
                 staff={data.staff}
                 staffAttendance={data.staffAttendance}
                 advances={data.advances}
@@ -775,35 +808,15 @@ export function HisaabApp() {
                 onRequireAdmin={handleRequireAdmin}
               />
             )}
-
-            {activeTab === "settings" && (
-              <SettingsTab
-                data={data}
-                onImportData={handleImportData}
-                onClearAll={handleClearAll}
-                onUpdateSecurity={handleUpdateSecurity}
-                onSetLanguage={handleSetLanguage}
-                onSetReminderTime={handleSetReminderTime}
-                onSetTheme={handleSetTheme}
-                onRequireAdmin={handleRequireAdmin}
-                isAdminUnlocked={isAdminUnlocked}
-                adminSecondsLeft={adminSecondsLeft}
-                onLockAdminNow={() => setAdminUnlockedUntil(null)}
-                onLockAppNow={() => {
-                  setAdminUnlockedUntil(null);
-                  setIsAppLocked(true);
-                }}
-              />
-            )}
           </div>
         </main>
 
-        {/* Bottom Navigation Bar */}
+        {/* Bottom Navigation Bar (3 Tabs: Attendance, Staff, Kharcha) */}
         <nav
           aria-label="Main navigation"
           className="h-glass-bar fixed bottom-0 left-1/2 z-40 w-full max-w-md -translate-x-1/2 border-t px-2 pb-[env(safe-area-inset-bottom)]"
         >
-          <div className="grid grid-cols-4 gap-1 py-1.5">
+          <div className="grid grid-cols-3 gap-1.5 py-1.5">
             <button
               type="button"
               onClick={() => setActiveTab("attendance")}
@@ -814,7 +827,7 @@ export function HisaabApp() {
               }`}
             >
               <CalendarDays className="h-5 w-5" />
-              <span className="text-[11px] font-bold">{t.navAttendance}</span>
+              <span className="text-xs font-bold">{t.navAttendance}</span>
             </button>
 
             <button
@@ -827,7 +840,7 @@ export function HisaabApp() {
               }`}
             >
               <Users className="h-5 w-5" />
-              <span className="text-[11px] font-bold">{t.navStaff}</span>
+              <span className="text-xs font-bold">{t.navStaff}</span>
             </button>
 
             <button
@@ -840,24 +853,33 @@ export function HisaabApp() {
               }`}
             >
               <IndianRupee className="h-5 w-5" />
-              <span className="text-[11px] font-bold">{t.navKharcha}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("settings")}
-              className={`flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-2xl transition active:scale-95 ${
-                activeTab === "settings"
-                  ? "h-accent-pill"
-                  : "text-[var(--h-muted)] hover:text-[var(--h-text)]"
-              }`}
-            >
-              <Settings className="h-5 w-5" />
-              <span className="text-[11px] font-bold">{t.navSettings}</span>
+              <span className="text-xs font-bold">{t.navKharcha}</span>
             </button>
           </div>
         </nav>
       </div>
+
+      {/* Left Slide-In Settings & Profile Menu */}
+      <SideMenuDrawer
+        isOpen={isSideMenuOpen}
+        onClose={() => setIsSideMenuOpen(false)}
+        data={data}
+        onUpdateProfile={handleUpdateProfile}
+        onImportData={handleImportData}
+        onClearAll={handleClearAll}
+        onUpdateSecurity={handleUpdateSecurity}
+        onSetLanguage={handleSetLanguage}
+        onSetReminderTime={handleSetReminderTime}
+        onSetTheme={handleSetTheme}
+        onRequireAdmin={handleRequireAdmin}
+        isAdminUnlocked={isAdminUnlocked}
+        adminSecondsLeft={adminSecondsLeft}
+        onLockAdminNow={() => setAdminUnlockedUntil(null)}
+        onLockAppNow={() => {
+          setAdminUnlockedUntil(null);
+          setIsAppLocked(true);
+        }}
+      />
 
       {pendingAdminAction && data.security && (
         <AdminPinModal

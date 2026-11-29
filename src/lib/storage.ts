@@ -2,6 +2,7 @@ import { computeAllStaffMonthSummaries } from "@/lib/attendance";
 import { ATTENDANCE_STATUS_MAP, EXPENSE_CATEGORIES } from "@/lib/constants";
 import { getTodayKey } from "@/lib/format";
 import {
+  AdminProfile,
   AdvanceRecord,
   AppLanguage,
   AppTheme,
@@ -35,7 +36,7 @@ export function createDefaultMainStaff(): StaffMember {
 }
 
 export const EMPTY_HISAAB_DATA: HisaabData = {
-  version: 5,
+  version: 6,
   staff: [createDefaultMainStaff()],
   staffAttendance: {
     [DEFAULT_MAIN_STAFF_ID]: {},
@@ -46,6 +47,13 @@ export const EMPTY_HISAAB_DATA: HisaabData = {
   expenses: [],
   monthlyBudget: null,
   security: null,
+  profile: {
+    ownerName: "Owner",
+    businessName: undefined,
+    mobile: undefined,
+    photoDataUrl: undefined,
+    updatedAt: new Date().toISOString(),
+  },
   changeLog: [],
   language: "hinglish",
   reminderTime: "19:00",
@@ -153,6 +161,50 @@ function sanitizeSecurityConfig(raw: unknown): SecurityConfig | null {
   };
 }
 
+function sanitizeAdminProfile(
+  raw: unknown,
+  security: SecurityConfig | null
+): AdminProfile {
+  const now = new Date().toISOString();
+  const fallbackOwner = security?.ownerName || "Owner";
+
+  if (!raw || typeof raw !== "object") {
+    return {
+      ownerName: fallbackOwner,
+      businessName: undefined,
+      mobile: undefined,
+      photoDataUrl: undefined,
+      updatedAt: now,
+    };
+  }
+
+  const p = raw as Record<string, unknown>;
+  const ownerName =
+    typeof p.ownerName === "string" && p.ownerName.trim()
+      ? p.ownerName.trim()
+      : fallbackOwner;
+  const businessName =
+    typeof p.businessName === "string" && p.businessName.trim()
+      ? p.businessName.trim()
+      : undefined;
+  const mobile =
+    typeof p.mobile === "string" && p.mobile.trim()
+      ? p.mobile.trim()
+      : undefined;
+  const photoDataUrl =
+    typeof p.photoDataUrl === "string" && p.photoDataUrl.startsWith("data:image/")
+      ? p.photoDataUrl
+      : undefined;
+
+  return {
+    ownerName,
+    businessName,
+    mobile,
+    photoDataUrl,
+    updatedAt: typeof p.updatedAt === "string" ? p.updatedAt : now,
+  };
+}
+
 function sanitizeChangeLog(raw: unknown): AttendanceChangeLogEntry[] {
   if (!Array.isArray(raw)) return [];
   const clean: AttendanceChangeLogEntry[] = [];
@@ -200,7 +252,7 @@ export function loadHisaabData(): HisaabData {
     if (
       parsed &&
       typeof parsed === "object" &&
-      (parsed as { version?: number }).version !== 5
+      (parsed as { version?: number }).version !== 6
     ) {
       saveHisaabData(sanitized);
     }
@@ -448,8 +500,11 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
       ? (obj.theme as AppTheme)
       : "dark_green";
 
+  const cleanSecurity = sanitizeSecurityConfig(obj.security);
+  const cleanProfile = sanitizeAdminProfile(obj.profile, cleanSecurity);
+
   return {
-    version: 5,
+    version: 6,
     staff: cleanStaff,
     staffAttendance: cleanStaffAttendance,
     advances: cleanAdvances,
@@ -457,7 +512,8 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
     bonusEntries: cleanBonus,
     expenses: cleanExpenses,
     monthlyBudget: sanitizePositiveNumber(obj.monthlyBudget),
-    security: sanitizeSecurityConfig(obj.security),
+    security: cleanSecurity,
+    profile: cleanProfile,
     changeLog: sanitizeChangeLog(obj.changeLog),
     language,
     reminderTime,

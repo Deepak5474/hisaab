@@ -4,6 +4,7 @@ import { AppLanguage, AppTheme, StaffMonthSummary } from "@/types/hisaab";
 
 export interface SalarySlipPayload {
   ownerName: string;
+  businessName?: string;
   summary: StaffMonthSummary;
   language: AppLanguage;
   theme?: AppTheme;
@@ -181,7 +182,13 @@ function drawRoundedRect(
 export async function renderSalarySlipPng(
   payload: SalarySlipPayload
 ): Promise<Blob> {
-  const { ownerName, summary, language, theme = "dark_green" } = payload;
+  const {
+    ownerName,
+    businessName,
+    summary,
+    language,
+    theme = "dark_green",
+  } = payload;
   const t = getStrings(language);
   const p = getSlipPalette(theme);
   const monthLabel = getMonthLabelFromKey(summary.monthKey);
@@ -231,8 +238,12 @@ export async function renderSalarySlipPng(
   }
 
   ctx.fillStyle = p.headerText;
-  ctx.font = `900 40px ${fontStack}`;
-  ctx.fillText(`₹ Hisaab • ${t.slipHeading}`, 88, 118);
+  ctx.font = `900 38px ${fontStack}`;
+  ctx.fillText(
+    businessName ? `${businessName} • ${t.slipHeading}` : `₹ Hisaab • ${t.slipHeading}`,
+    88,
+    118
+  );
 
   ctx.font = `700 24px ${fontStack}`;
   ctx.fillText(`${t.slipMonth}: ${monthLabel}`, 88, 160);
@@ -254,6 +265,12 @@ export async function renderSalarySlipPng(
   ctx.font = `800 28px ${fontStack}`;
   ctx.fillText(ownerName || "Owner", 86, 298);
   ctx.fillText(summary.staffName, width / 2 + 16, 298);
+
+  if (businessName) {
+    ctx.fillStyle = p.muted;
+    ctx.font = `600 18px ${fontStack}`;
+    ctx.fillText(businessName, 86, 326);
+  }
 
   if (summary.mobile) {
     ctx.fillStyle = p.muted;
@@ -400,12 +417,14 @@ export async function renderSalarySlipPng(
 }
 
 export function buildSalarySlipText(payload: SalarySlipPayload): string {
-  const { ownerName, summary, language } = payload;
+  const { ownerName, businessName, summary, language } = payload;
   const t = getStrings(language);
   const monthLabel = getMonthLabelFromKey(summary.monthKey);
 
   const lines = [
-    `*Hisaab • ${t.slipHeading}*`,
+    businessName
+      ? `*${businessName} • ${t.slipHeading}*`
+      : `*Hisaab • ${t.slipHeading}*`,
     `${t.slipOwner}: ${ownerName}`,
     `${t.slipStaff}: ${summary.staffName}`,
     `${t.slipMonth}: ${monthLabel}`,

@@ -107,6 +107,14 @@ export interface SecurityConfig {
   updatedAt: string;
 }
 
+export interface AdminProfile {
+  ownerName: string;
+  businessName?: string;
+  mobile?: string;
+  photoDataUrl?: string;
+  updatedAt: string;
+}
+
 export interface AttendanceChangeLogEntry {
   id: string;
   dateEdited: string; // YYYY-MM-DD
@@ -127,7 +135,7 @@ export type AppTheme =
   | "ios_glass";
 
 export interface HisaabData {
-  version: 5;
+  version: 6;
   staff: StaffMember[];
   staffAttendance: Record<string, Record<string, AttendanceRecord>>;
   advances: AdvanceRecord[];
@@ -136,10 +144,11 @@ export interface HisaabData {
   expenses: ExpenseRecord[];
   monthlyBudget: number | null;
   security: SecurityConfig | null;
+  profile: AdminProfile;
   changeLog: AttendanceChangeLogEntry[];
   language: AppLanguage;
   reminderTime: string; // HH:mm (24h, default "19:00")
   theme: AppTheme;
 }
 
-export type AppTab = "attendance" | "staff" | "kharcha" | "settings";
+export type AppTab = "attendance" | "staff" | "kharcha";
