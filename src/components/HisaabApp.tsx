@@ -1,9 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarDays, IndianRupee, Settings, WifiOff } from "lucide-react";
+import {
+  CalendarDays,
+  IndianRupee,
+  Settings,
+  Users,
+  WifiOff,
+} from "lucide-react";
 import {
   clearHisaabData,
+  DEFAULT_MAIN_STAFF_ID,
   EMPTY_HISAAB_DATA,
   loadHisaabData,
   saveHisaabData,
@@ -14,25 +21,37 @@ import {
   ExpenseCategory,
   HisaabData,
 } from "@/types/hisaab";
-import { AttendanceTab } from "./AttendanceTab";
+import { AttendanceSubView, AttendanceTab } from "./AttendanceTab";
 import { KharchaTab } from "./KharchaTab";
 import { SettingsTab } from "./SettingsTab";
+import { StaffTab } from "./StaffTab";
 
-function generateExpenseId(): string {
+function generateId(prefix: string): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
+    return `${prefix}-${crypto.randomUUID()}`;
   }
-  return `exp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 export function HisaabApp() {
   const [activeTab, setActiveTab] = useState<AppTab>("attendance");
+  const [attendanceSubView, setAttendanceSubView] =
+    useState<AttendanceSubView>("calendar");
+  const [selectedStaffId, setSelectedStaffId] = useState<string>(
+    DEFAULT_MAIN_STAFF_ID
+  );
   const [data, setData] = useState<HisaabData>(EMPTY_HISAAB_DATA);
   const [hydrated, setHydrated] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
 
   useEffect(() => {
-    setData(loadHisaabData());
+    const loaded = loadHisaabData();
+    setData(loaded);
+    setSelectedStaffId((prev) =>
+      loaded.staff.some((s) => s.id === prev)
+        ? prev
+        : loaded.staff[0]?.id ?? DEFAULT_MAIN_STAFF_ID
+    );
     setHydrated(true);
 
     const updateOnlineStatus = () => {
@@ -56,6 +75,7 @@ export function HisaabApp() {
   };
 
   const handleSaveAttendance = (
+    staffId: string,
     dateKey: string,
     status: AttendanceStatus,
     note: string
@@ -63,25 +83,102 @@ export function HisaabApp() {
     const trimmedNote = note.trim();
     updateData((prev) => ({
       ...prev,
-      attendance: {
-        ...prev.attendance,
-        [dateKey]: {
-          date: dateKey,
-          status,
-          note: trimmedNote || undefined,
-          updatedAt: new Date().toISOString(),
+      staffAttendance: {
+        ...prev.staffAttendance,
+        [staffId]: {
+          ...(prev.staffAttendance[staffId] ?? {}),
+          [dateKey]: {
+            date: dateKey,
+            status,
+            note: trimmedNote || undefined,
+            updatedAt: new Date().toISOString(),
+          },
         },
       },
     }));
   };
 
-  const handleDeleteAttendance = (dateKey: string) => {
+  const handleDeleteAttendance = (staffId: string, dateKey: string) => {
     updateData((prev) => {
-      const nextAttendance = { ...prev.attendance };
-      delete nextAttendance[dateKey];
+      const currentStaffMap = { ...(prev.staffAttendance[staffId] ?? {}) };
+      delete currentStaffMap[dateKey];
       return {
         ...prev,
-        attendance: nextAttendance,
+        staffAttendance: {
+          ...prev.staffAttendance,
+          [staffId]: currentStaffMap,
+        },
+      };
+    });
+  };
+
+  const handleAddStaff = (payload: {
+    name: string;
+    mobile?: string;
+    monthlySalary: number | null;
+  }) => {
+    const now = new Date().toISOString();
+    const id = generateId("staff");
+    updateData((prev) => ({
+      ...prev,
+      staff: [
+        ...prev.staff,
+        {
+          id,
+          name: payload.name,
+          mobile: payload.mobile,
+          monthlySalary: payload.monthlySalary,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ],
+      staffAttendance: {
+        ...prev.staffAttendance,
+        [id]: {},
+      },
+    }));
+    setSelectedStaffId(id);
+  };
+
+  const handleUpdateStaff = (
+    id: string,
+    payload: {
+      name: string;
+      mobile?: string;
+      monthlySalary: number | null;
+    }
+  ) => {
+    updateData((prev) => ({
+      ...prev,
+      staff: prev.staff.map((member) =>
+        member.id === id
+          ? {
+              ...member,
+              name: payload.name,
+              mobile: payload.mobile,
+              monthlySalary: payload.monthlySalary,
+              updatedAt: new Date().toISOString(),
+            }
+          : member
+      ),
+    }));
+  };
+
+  const handleDeleteStaff = (id: string) => {
+    updateData((prev) => {
+      if (prev.staff.length <= 1) return prev;
+      const nextStaff = prev.staff.filter((member) => member.id !== id);
+      const nextAttendance = { ...prev.staffAttendance };
+      delete nextAttendance[id];
+
+      if (selectedStaffId === id) {
+        setSelectedStaffId(nextStaff[0]?.id ?? DEFAULT_MAIN_STAFF_ID);
+      }
+
+      return {
+        ...prev,
+        staff: nextStaff,
+        staffAttendance: nextAttendance,
       };
     });
   };
@@ -97,7 +194,7 @@ export function HisaabApp() {
       ...prev,
       expenses: [
         {
-          id: generateExpenseId(),
+          id: generateId("exp"),
           amount: payload.amount,
           category: payload.category,
           date: payload.date,
@@ -150,17 +247,24 @@ export function HisaabApp() {
   const handleImportData = (nextData: HisaabData) => {
     saveHisaabData(nextData);
     setData(nextData);
+    setSelectedStaffId(nextData.staff[0]?.id ?? DEFAULT_MAIN_STAFF_ID);
   };
 
   const handleClearAll = () => {
     clearHisaabData();
-    setData(EMPTY_HISAAB_DATA);
+    const fresh = EMPTY_HISAAB_DATA;
+    setData(fresh);
+    setSelectedStaffId(fresh.staff[0]?.id ?? DEFAULT_MAIN_STAFF_ID);
   };
 
   const tabMeta: Record<AppTab, { title: string; subtitle: string }> = {
     attendance: {
       title: "Hisaab",
-      subtitle: "Roz ki Attendance & Kaam ke Din",
+      subtitle: "Staff Attendance, Haziri & Salary",
+    },
+    staff: {
+      title: "Staff",
+      subtitle: "Team Members & Monthly Salary",
     },
     kharcha: {
       title: "Kharcha",
@@ -217,9 +321,27 @@ export function HisaabApp() {
             <>
               {activeTab === "attendance" && (
                 <AttendanceTab
-                  attendance={data.attendance}
+                  data={data}
+                  selectedStaffId={selectedStaffId}
+                  onSelectStaff={setSelectedStaffId}
+                  subView={attendanceSubView}
+                  onChangeSubView={setAttendanceSubView}
                   onSaveDay={handleSaveAttendance}
                   onDeleteDay={handleDeleteAttendance}
+                />
+              )}
+
+              {activeTab === "staff" && (
+                <StaffTab
+                  staff={data.staff}
+                  onAddStaff={handleAddStaff}
+                  onUpdateStaff={handleUpdateStaff}
+                  onDeleteStaff={handleDeleteStaff}
+                  onViewStaffCalendar={(staffId) => {
+                    setSelectedStaffId(staffId);
+                    setAttendanceSubView("calendar");
+                    setActiveTab("attendance");
+                  }}
                 />
               )}
 
@@ -250,7 +372,7 @@ export function HisaabApp() {
           aria-label="Main navigation"
           className="fixed bottom-0 left-1/2 z-40 w-full max-w-md -translate-x-1/2 border-t border-slate-800 bg-slate-950/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
         >
-          <div className="grid grid-cols-3 gap-1 py-1.5">
+          <div className="grid grid-cols-4 gap-1 py-1.5">
             <button
               type="button"
               onClick={() => setActiveTab("attendance")}
@@ -261,7 +383,20 @@ export function HisaabApp() {
               }`}
             >
               <CalendarDays className="h-5 w-5" />
-              <span className="text-xs font-bold">Attendance</span>
+              <span className="text-[11px] font-bold">Attendance</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("staff")}
+              className={`flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-2xl transition active:scale-95 ${
+                activeTab === "staff"
+                  ? "bg-emerald-500/15 text-emerald-400"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              <Users className="h-5 w-5" />
+              <span className="text-[11px] font-bold">Staff</span>
             </button>
 
             <button
@@ -274,7 +409,7 @@ export function HisaabApp() {
               }`}
             >
               <IndianRupee className="h-5 w-5" />
-              <span className="text-xs font-bold">Kharcha</span>
+              <span className="text-[11px] font-bold">Kharcha</span>
             </button>
 
             <button
@@ -287,7 +422,7 @@ export function HisaabApp() {
               }`}
             >
               <Settings className="h-5 w-5" />
-              <span className="text-xs font-bold">Settings</span>
+              <span className="text-[11px] font-bold">Settings</span>
             </button>
           </div>
         </nav>

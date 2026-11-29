@@ -11,13 +11,16 @@ import {
   Upload,
 } from "lucide-react";
 import {
-  formatINR,
   getMonthLabel,
   getTodayKey,
   shiftMonth,
   toMonthKey,
 } from "@/lib/format";
-import { buildMonthCsv, sanitizeHisaabData } from "@/lib/storage";
+import {
+  buildJsonBackupPayload,
+  buildMonthCsv,
+  sanitizeHisaabData,
+} from "@/lib/storage";
 import { HisaabData } from "@/types/hisaab";
 import { MonthNavigator } from "./MonthNavigator";
 
@@ -43,6 +46,13 @@ function triggerFileDownload(
   URL.revokeObjectURL(url);
 }
 
+function countAllAttendanceEntries(data: HisaabData): number {
+  return Object.values(data.staffAttendance).reduce(
+    (sum, records) => sum + Object.keys(records).length,
+    0
+  );
+}
+
 export function SettingsTab({
   data,
   onImportData,
@@ -59,17 +69,19 @@ export function SettingsTab({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const attendanceCount = Object.keys(data.attendance).length;
+  const staffCount = data.staff.length;
+  const attendanceCount = countAllAttendanceEntries(data);
   const expenseCount = data.expenses.length;
   const csvMonthKey = toMonthKey(csvYear, csvMonthIndex);
 
   const handleExportJson = () => {
-    const json = JSON.stringify(data, null, 2);
+    const backupPayload = buildJsonBackupPayload(data);
+    const json = JSON.stringify(backupPayload, null, 2);
     const filename = `hisaab-backup-${getTodayKey()}.json`;
     triggerFileDownload(json, filename, "application/json;charset=utf-8");
     setStatusMessage({
       type: "success",
-      text: `Backup download ho gaya: ${filename}`,
+      text: `Backup download ho gaya (with Staff Summary): ${filename}`,
     });
   };
 
@@ -87,9 +99,9 @@ export function SettingsTab({
       onImportData(cleanData);
       setStatusMessage({
         type: "success",
-        text: `Data restore ho gaya! (${
-          Object.keys(cleanData.attendance).length
-        } attendance din, ${cleanData.expenses.length} kharche)`,
+        text: `Data restore ho gaya! (${cleanData.staff.length} staff, ${countAllAttendanceEntries(
+          cleanData
+        )} attendance entries, ${cleanData.expenses.length} kharche)`,
       });
     } catch {
       setStatusMessage({
@@ -105,7 +117,10 @@ export function SettingsTab({
     triggerFileDownload(csv, filename, "text/csv;charset=utf-8");
     setStatusMessage({
       type: "success",
-      text: `${getMonthLabel(csvYear, csvMonthIndex)} ki Excel CSV download ho gayi!`,
+      text: `${getMonthLabel(
+        csvYear,
+        csvMonthIndex
+      )} ki Excel CSV (with Staff Summary) download ho gayi!`,
     });
   };
 
@@ -150,22 +165,20 @@ export function SettingsTab({
         </p>
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
           <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-2.5">
+            <p className="text-lg font-extrabold text-emerald-400">
+              {staffCount}
+            </p>
+            <p className="text-[11px] text-slate-400">Staff Members</p>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-2.5">
             <p className="text-lg font-extrabold text-white">
               {attendanceCount}
             </p>
-            <p className="text-[11px] text-slate-400">Attendance Din</p>
+            <p className="text-[11px] text-slate-400">Attendance</p>
           </div>
           <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-2.5">
             <p className="text-lg font-extrabold text-white">{expenseCount}</p>
             <p className="text-[11px] text-slate-400">Kharcha Entries</p>
-          </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-2.5">
-            <p className="truncate text-sm font-extrabold text-emerald-400">
-              {data.monthlyBudget !== null
-                ? formatINR(data.monthlyBudget)
-                : "Off"}
-            </p>
-            <p className="mt-1 text-[11px] text-slate-400">Monthly Budget</p>
           </div>
         </div>
       </div>
@@ -177,7 +190,7 @@ export function SettingsTab({
             Excel CSV Export (Month-wise)
           </h3>
           <p className="text-xs text-slate-400">
-            Chune hue mahine ki attendance aur kharche ki Excel file banayein
+            Staff salary summary, attendance aur kharche ki Excel file banayein
           </p>
         </div>
 
@@ -205,8 +218,8 @@ export function SettingsTab({
             JSON Backup & Restore
           </h3>
           <p className="text-xs text-slate-400">
-            Phone badalne ya backup rakhne ke liye poora data save ya wapas
-            load karein
+            Staff list, staff summary, attendance aur kharche ka poora backup
+            save ya restore karein
           </p>
         </div>
 
@@ -270,7 +283,7 @@ export function SettingsTab({
               Saara Data Clear Karein
             </h3>
             <p className="text-xs text-slate-400">
-              Sab attendance, kharche aur budget delete ho jayega
+              Sab staff, attendance, kharche aur budget delete ho jayega
             </p>
           </div>
           {!confirmClearOpen && (

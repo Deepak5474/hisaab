@@ -12,6 +12,15 @@ export interface AttendanceRecord {
   updatedAt: string;
 }
 
+export interface StaffMember {
+  id: string;
+  name: string;
+  mobile?: string;
+  monthlySalary?: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type ExpenseCategory =
   | "Khana"
   | "Petrol"
@@ -31,11 +40,28 @@ export interface ExpenseRecord {
   updatedAt: string;
 }
 
+export interface StaffMonthSummary {
+  staffId: string;
+  staffName: string;
+  mobile?: string;
+  monthlySalary: number | null;
+  monthKey: string;
+  daysInMonth: number;
+  present: number;
+  absent: number;
+  leave: number;
+  halfDay: number;
+  holiday: number;
+  workingDays: number;
+  payableAmount: number | null;
+}
+
 export interface HisaabData {
-  version: 1;
-  attendance: Record<string, AttendanceRecord>;
+  version: 2;
+  staff: StaffMember[];
+  staffAttendance: Record<string, Record<string, AttendanceRecord>>;
   expenses: ExpenseRecord[];
   monthlyBudget: number | null;
 }
 
-export type AppTab = "attendance" | "kharcha" | "settings";
+export type AppTab = "attendance" | "staff" | "kharcha" | "settings";

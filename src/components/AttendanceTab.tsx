@@ -1,7 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarCheck2, Check, MessageSquare, Trash2, X } from "lucide-react";
+import {
+  CalendarCheck2,
+  CalendarDays,
+  Check,
+  MessageSquare,
+  TableProperties,
+  Trash2,
+  UserCheck,
+  X,
+} from "lucide-react";
+import { computeStaffMonthSummary, getDaysInMonth } from "@/lib/attendance";
 import {
   ATTENDANCE_STATUS_MAP,
   ATTENDANCE_STATUSES,
@@ -10,22 +20,44 @@ import {
 import {
   formatDaysCount,
   formatFriendlyDate,
+  formatINR,
   getTodayKey,
   pad2,
   shiftMonth,
   toMonthKey,
 } from "@/lib/format";
-import { AttendanceRecord, AttendanceStatus } from "@/types/hisaab";
+import {
+  AttendanceRecord,
+  AttendanceStatus,
+  HisaabData,
+} from "@/types/hisaab";
+import { AajKiHaziri } from "./AajKiHaziri";
 import { MonthNavigator } from "./MonthNavigator";
+import { StaffMonthSummary } from "./StaffMonthSummary";
+
+export type AttendanceSubView = "calendar" | "haziri" | "summary";
 
 interface AttendanceTabProps {
-  attendance: Record<string, AttendanceRecord>;
-  onSaveDay: (dateKey: string, status: AttendanceStatus, note: string) => void;
-  onDeleteDay: (dateKey: string) => void;
+  data: HisaabData;
+  selectedStaffId: string;
+  onSelectStaff: (staffId: string) => void;
+  subView: AttendanceSubView;
+  onChangeSubView: (view: AttendanceSubView) => void;
+  onSaveDay: (
+    staffId: string,
+    dateKey: string,
+    status: AttendanceStatus,
+    note: string
+  ) => void;
+  onDeleteDay: (staffId: string, dateKey: string) => void;
 }
 
 export function AttendanceTab({
-  attendance,
+  data,
+  selectedStaffId,
+  onSelectStaff,
+  subView,
+  onChangeSubView,
   onSaveDay,
   onDeleteDay,
 }: AttendanceTabProps) {
@@ -37,14 +69,20 @@ export function AttendanceTab({
   const [draftStatus, setDraftStatus] = useState<AttendanceStatus>("present");
   const [draftNote, setDraftNote] = useState("");
 
+  const activeStaff =
+    data.staff.find((s) => s.id === selectedStaffId) ?? data.staff[0];
+  const activeAttendance: Record<string, AttendanceRecord> =
+    (activeStaff && data.staffAttendance[activeStaff.id]) || {};
+
   const todayKey = getTodayKey();
-  const todayRecord = attendance[todayKey];
+  const todayRecord = activeAttendance[todayKey];
   const monthKey = toMonthKey(year, monthIndex);
+  const daysInMonth = getDaysInMonth(year, monthIndex);
   const isCurrentMonth =
     year === now.getFullYear() && monthIndex === now.getMonth();
 
   const openDayEditor = (dateKey: string) => {
-    const existing = attendance[dateKey];
+    const existing = activeAttendance[dateKey];
     setEditingDate(dateKey);
     setDraftStatus(existing ? existing.status : "present");
     setDraftNote(existing?.note ?? "");
@@ -55,39 +93,25 @@ export function AttendanceTab({
   };
 
   const handleSave = () => {
-    if (!editingDate) return;
-    onSaveDay(editingDate, draftStatus, draftNote);
+    if (!editingDate || !activeStaff) return;
+    onSaveDay(activeStaff.id, editingDate, draftStatus, draftNote);
     setEditingDate(null);
   };
 
   const handleClearDay = () => {
-    if (!editingDate) return;
-    onDeleteDay(editingDate);
+    if (!editingDate || !activeStaff) return;
+    onDeleteDay(activeStaff.id, editingDate);
     setEditingDate(null);
   };
 
-  const monthStats = useMemo(() => {
-    const counts: Record<AttendanceStatus, number> = {
-      present: 0,
-      absent: 0,
-      leave: 0,
-      half_day: 0,
-      holiday: 0,
-    };
-
-    for (const rec of Object.values(attendance)) {
-      if (rec.date.startsWith(monthKey)) {
-        counts[rec.status] += 1;
-      }
-    }
-
-    const totalWorkingDays = counts.present + counts.half_day * 0.5;
-    return { counts, totalWorkingDays };
-  }, [attendance, monthKey]);
+  const staffSummary = useMemo(() => {
+    if (!activeStaff) return null;
+    return computeStaffMonthSummary(activeStaff, activeAttendance, monthKey);
+  }, [activeStaff, activeAttendance, monthKey]);
 
   const calendarCells = useMemo(() => {
     const firstDayWeekday = new Date(year, monthIndex, 1).getDay();
-    const totalDaysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+    const totalDaysInMonth = getDaysInMonth(year, monthIndex);
 
     const cells: Array<{ day: number; dateKey: string } | null> = [];
     for (let i = 0; i < firstDayWeekday; i += 1) {
@@ -114,179 +138,333 @@ export function AttendanceTab({
     setMonthIndex(d.getMonth());
   };
 
+  const statusCountMap: Record<AttendanceStatus, number> = staffSummary
+    ? {
+        present: staffSummary.present,
+        half_day: staffSummary.halfDay,
+        absent: staffSummary.absent,
+        leave: staffSummary.leave,
+        holiday: staffSummary.holiday,
+      }
+    : {
+        present: 0,
+        half_day: 0,
+        absent: 0,
+        leave: 0,
+        holiday: 0,
+      };
+
   return (
     <div className="space-y-4">
-      {/* Big Today Quick Action */}
-      <button
-        type="button"
-        onClick={() => openDayEditor(todayKey)}
-        className="flex w-full items-center justify-between gap-3 rounded-2xl border border-emerald-500/40 bg-gradient-to-r from-emerald-500/20 via-emerald-500/10 to-slate-900 px-4 py-4 text-left shadow-lg shadow-emerald-950/30 transition active:scale-[0.98]"
-      >
-        <div className="flex items-center gap-3.5">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-slate-950">
-            <CalendarCheck2 className="h-6 w-6" />
-          </div>
-          <div>
-            <p className="text-base font-bold text-white">Aaj ki Attendance</p>
-            <p className="text-xs text-slate-300">
-              {todayRecord
-                ? `Marked: ${ATTENDANCE_STATUS_MAP[todayRecord.status].label}${
-                    todayRecord.note ? ` • ${todayRecord.note}` : ""
-                  }`
-                : "Tap karke aaj ka status lagayein"}
-            </p>
-          </div>
-        </div>
-        {todayRecord ? (
-          <span
-            className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold ${
-              ATTENDANCE_STATUS_MAP[todayRecord.status].badgeBg
-            }`}
-          >
-            {ATTENDANCE_STATUS_MAP[todayRecord.status].label}
-          </span>
-        ) : (
-          <span className="shrink-0 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950">
-            Mark Karo
-          </span>
-        )}
-      </button>
+      {/* Sub-view Switcher: Calendar | Aaj ki Haziri | Summary */}
+      <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-800 bg-slate-900/90 p-1.5">
+        <button
+          type="button"
+          onClick={() => onChangeSubView("calendar")}
+          className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition active:scale-95 ${
+            subView === "calendar"
+              ? "bg-emerald-500 text-slate-950 shadow-sm"
+              : "text-slate-300 hover:bg-slate-800"
+          }`}
+        >
+          <CalendarDays className="h-4 w-4" />
+          <span>Calendar</span>
+        </button>
 
-      {/* Month Switcher */}
-      <MonthNavigator
-        year={year}
-        monthIndex={monthIndex}
-        onPrev={() => handleShiftMonth(-1)}
-        onNext={() => handleShiftMonth(1)}
-        onJumpToday={handleJumpToday}
-        showTodayButton={!isCurrentMonth}
-      />
+        <button
+          type="button"
+          onClick={() => onChangeSubView("haziri")}
+          className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition active:scale-95 ${
+            subView === "haziri"
+              ? "bg-emerald-500 text-slate-950 shadow-sm"
+              : "text-slate-300 hover:bg-slate-800"
+          }`}
+        >
+          <UserCheck className="h-4 w-4" />
+          <span>Aaj ki Haziri</span>
+        </button>
 
-      {/* Monthly Totals Card */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
-        <div className="flex items-baseline justify-between border-b border-slate-800 pb-3">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
-              Total Working Days
-            </p>
-            <p className="text-[11px] text-slate-500">
-              Present + (Half Day × 0.5)
-            </p>
-          </div>
-          <div className="text-right">
-            <span className="text-3xl font-extrabold text-emerald-400">
-              {formatDaysCount(monthStats.totalWorkingDays)}
-            </span>
-            <span className="ml-1 text-sm font-medium text-slate-400">
-              din
-            </span>
-          </div>
-        </div>
-
-        <div className="mt-3 grid grid-cols-5 gap-1.5">
-          {ATTENDANCE_STATUSES.map((status) => (
-            <div
-              key={status.value}
-              className={`flex flex-col items-center rounded-xl border px-1 py-2 text-center ${status.cellBg} ${status.cellBorder}`}
-            >
-              <span className={`text-lg font-extrabold ${status.cellText}`}>
-                {monthStats.counts[status.value]}
-              </span>
-              <span className="mt-0.5 text-[10px] font-semibold leading-tight text-slate-200">
-                {status.value === "holiday"
-                  ? "Holiday"
-                  : status.value === "half_day"
-                  ? "Half Day"
-                  : status.label}
-              </span>
-            </div>
-          ))}
-        </div>
+        <button
+          type="button"
+          onClick={() => onChangeSubView("summary")}
+          className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition active:scale-95 ${
+            subView === "summary"
+              ? "bg-emerald-500 text-slate-950 shadow-sm"
+              : "text-slate-300 hover:bg-slate-800"
+          }`}
+        >
+          <TableProperties className="h-4 w-4" />
+          <span>Summary</span>
+        </button>
       </div>
 
-      {/* Monthly Calendar */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-3">
-        <div className="mb-2 grid grid-cols-7 gap-1.5 text-center">
-          {WEEKDAY_LABELS.map((dayName) => (
-            <div
-              key={dayName}
-              className="py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400"
-            >
-              {dayName}
-            </div>
-          ))}
-        </div>
+      {/* View 1: Aaj ki Haziri (All Staff Quick Mark) */}
+      {subView === "haziri" && (
+        <AajKiHaziri
+          staff={data.staff}
+          staffAttendance={data.staffAttendance}
+          onSaveDay={onSaveDay}
+          onDeleteDay={onDeleteDay}
+        />
+      )}
 
-        <div className="grid grid-cols-7 gap-1.5">
-          {calendarCells.map((cell, index) => {
-            if (!cell) {
-              return <div key={`empty-${index}`} className="aspect-square" />;
-            }
+      {/* View 2: Month Summary Table (All Staff + Salary) */}
+      {subView === "summary" && (
+        <>
+          <MonthNavigator
+            year={year}
+            monthIndex={monthIndex}
+            onPrev={() => handleShiftMonth(-1)}
+            onNext={() => handleShiftMonth(1)}
+            onJumpToday={handleJumpToday}
+            showTodayButton={!isCurrentMonth}
+          />
+          <StaffMonthSummary
+            data={data}
+            monthKey={monthKey}
+            daysInMonth={daysInMonth}
+            onSelectStaffCalendar={(staffId) => {
+              onSelectStaff(staffId);
+              onChangeSubView("calendar");
+            }}
+          />
+        </>
+      )}
 
-            const record = attendance[cell.dateKey];
-            const meta = record ? ATTENDANCE_STATUS_MAP[record.status] : null;
-            const isToday = cell.dateKey === todayKey;
-
-            return (
-              <button
-                key={cell.dateKey}
-                type="button"
-                onClick={() => openDayEditor(cell.dateKey)}
-                aria-label={`${cell.dateKey}${meta ? ` ${meta.label}` : ""}`}
-                className={`relative flex aspect-square flex-col items-center justify-center rounded-xl border transition active:scale-95 ${
-                  meta
-                    ? `${meta.cellBg} ${meta.cellBorder}`
-                    : "border-slate-800 bg-slate-800/40 hover:bg-slate-800"
-                } ${isToday ? "ring-2 ring-emerald-400 ring-offset-1 ring-offset-slate-950" : ""}`}
-              >
-                <span
-                  className={`text-sm font-bold leading-none ${
-                    meta ? "text-white" : "text-slate-300"
-                  }`}
-                >
-                  {cell.day}
+      {/* View 3: Individual Staff Calendar */}
+      {subView === "calendar" && activeStaff && (
+        <>
+          {/* Staff Selector at top */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Staff Chunein
+              </span>
+              {activeStaff.monthlySalary ? (
+                <span className="text-[11px] font-semibold text-emerald-400">
+                  Salary: {formatINR(activeStaff.monthlySalary)}/mo
                 </span>
-
-                {meta ? (
-                  <span
-                    className={`mt-1 text-[10px] font-extrabold leading-none ${meta.cellText}`}
-                  >
-                    {meta.shortLabel}
-                  </span>
-                ) : (
-                  <span className="mt-1 text-[10px] leading-none text-slate-600">
-                    •
-                  </span>
-                )}
-
-                {record?.note && (
-                  <span
-                    title={record.note}
-                    className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-white/90"
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Compact Color Legend */}
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 border-t border-slate-800 pt-2.5 text-[11px] text-slate-400">
-          {ATTENDANCE_STATUSES.map((item) => (
-            <div key={item.value} className="flex items-center gap-1.5">
-              <span className={`h-2.5 w-2.5 rounded-full ${item.dotBg}`} />
-              <span>{item.label}</span>
+              ) : null}
             </div>
-          ))}
-          <div className="flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-white/90" />
-            <span>Note</span>
+
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {data.staff.map((member) => {
+                const isSelected = member.id === activeStaff.id;
+                return (
+                  <button
+                    key={member.id}
+                    type="button"
+                    onClick={() => onSelectStaff(member.id)}
+                    className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-bold transition active:scale-95 ${
+                      isSelected
+                        ? "border-emerald-400 bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40"
+                        : "border-slate-700/80 bg-slate-800/70 text-slate-300 hover:bg-slate-800"
+                    }`}
+                  >
+                    {member.name}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      </div>
+
+          {/* Big Today Quick Action for Selected Staff */}
+          <button
+            type="button"
+            onClick={() => openDayEditor(todayKey)}
+            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-emerald-500/40 bg-gradient-to-r from-emerald-500/20 via-emerald-500/10 to-slate-900 px-4 py-4 text-left shadow-lg shadow-emerald-950/30 transition active:scale-[0.98]"
+          >
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-slate-950">
+                <CalendarCheck2 className="h-6 w-6" />
+              </div>
+              <div>
+                <p className="text-base font-bold text-white">
+                  Aaj ki Attendance ({activeStaff.name})
+                </p>
+                <p className="text-xs text-slate-300">
+                  {todayRecord
+                    ? `Marked: ${
+                        ATTENDANCE_STATUS_MAP[todayRecord.status].label
+                      }${todayRecord.note ? ` • ${todayRecord.note}` : ""}`
+                    : "Tap karke aaj ka status lagayein"}
+                </p>
+              </div>
+            </div>
+            {todayRecord ? (
+              <span
+                className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold ${
+                  ATTENDANCE_STATUS_MAP[todayRecord.status].badgeBg
+                }`}
+              >
+                {ATTENDANCE_STATUS_MAP[todayRecord.status].label}
+              </span>
+            ) : (
+              <span className="shrink-0 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950">
+                Mark Karo
+              </span>
+            )}
+          </button>
+
+          {/* Month Switcher */}
+          <MonthNavigator
+            year={year}
+            monthIndex={monthIndex}
+            onPrev={() => handleShiftMonth(-1)}
+            onNext={() => handleShiftMonth(1)}
+            onJumpToday={handleJumpToday}
+            showTodayButton={!isCurrentMonth}
+          />
+
+          {/* Monthly Totals Card */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
+            <div className="flex items-baseline justify-between border-b border-slate-800 pb-3">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+                  Working Days ({activeStaff.name})
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Present + Holiday + (Half Day × 0.5)
+                </p>
+              </div>
+              <div className="text-right">
+                <span className="text-3xl font-extrabold text-emerald-400">
+                  {formatDaysCount(staffSummary?.workingDays ?? 0)}
+                </span>
+                <span className="ml-1 text-sm font-medium text-slate-400">
+                  / {daysInMonth} din
+                </span>
+              </div>
+            </div>
+
+            {staffSummary?.payableAmount !== null &&
+              staffSummary?.payableAmount !== undefined && (
+                <div className="mt-2.5 flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
+                  <span className="text-xs font-semibold text-emerald-200">
+                    Is Mahine ki Payable Salary
+                  </span>
+                  <span className="text-base font-extrabold text-emerald-400">
+                    {formatINR(staffSummary.payableAmount)}
+                  </span>
+                </div>
+              )}
+
+            <div className="mt-3 grid grid-cols-5 gap-1.5">
+              {ATTENDANCE_STATUSES.map((status) => (
+                <div
+                  key={status.value}
+                  className={`flex flex-col items-center rounded-xl border px-1 py-2 text-center ${status.cellBg} ${status.cellBorder}`}
+                >
+                  <span className={`text-lg font-extrabold ${status.cellText}`}>
+                    {statusCountMap[status.value]}
+                  </span>
+                  <span className="mt-0.5 text-[10px] font-semibold leading-tight text-slate-200">
+                    {status.value === "holiday"
+                      ? "Holiday"
+                      : status.value === "half_day"
+                      ? "Half Day"
+                      : status.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Monthly Calendar */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-3">
+            <div className="mb-2 grid grid-cols-7 gap-1.5 text-center">
+              {WEEKDAY_LABELS.map((dayName) => (
+                <div
+                  key={dayName}
+                  className="py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400"
+                >
+                  {dayName}
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-7 gap-1.5">
+              {calendarCells.map((cell, index) => {
+                if (!cell) {
+                  return (
+                    <div key={`empty-${index}`} className="aspect-square" />
+                  );
+                }
+
+                const record = activeAttendance[cell.dateKey];
+                const meta = record
+                  ? ATTENDANCE_STATUS_MAP[record.status]
+                  : null;
+                const isToday = cell.dateKey === todayKey;
+
+                return (
+                  <button
+                    key={cell.dateKey}
+                    type="button"
+                    onClick={() => openDayEditor(cell.dateKey)}
+                    aria-label={`${cell.dateKey}${
+                      meta ? ` ${meta.label}` : ""
+                    }`}
+                    className={`relative flex aspect-square flex-col items-center justify-center rounded-xl border transition active:scale-95 ${
+                      meta
+                        ? `${meta.cellBg} ${meta.cellBorder}`
+                        : "border-slate-800 bg-slate-800/40 hover:bg-slate-800"
+                    } ${
+                      isToday
+                        ? "ring-2 ring-emerald-400 ring-offset-1 ring-offset-slate-950"
+                        : ""
+                    }`}
+                  >
+                    <span
+                      className={`text-sm font-bold leading-none ${
+                        meta ? "text-white" : "text-slate-300"
+                      }`}
+                    >
+                      {cell.day}
+                    </span>
+
+                    {meta ? (
+                      <span
+                        className={`mt-1 text-[10px] font-extrabold leading-none ${meta.cellText}`}
+                      >
+                        {meta.shortLabel}
+                      </span>
+                    ) : (
+                      <span className="mt-1 text-[10px] leading-none text-slate-600">
+                        •
+                      </span>
+                    )}
+
+                    {record?.note && (
+                      <span
+                        title={record.note}
+                        className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-white/90"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Compact Color Legend */}
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 border-t border-slate-800 pt-2.5 text-[11px] text-slate-400">
+              {ATTENDANCE_STATUSES.map((item) => (
+                <div key={item.value} className="flex items-center gap-1.5">
+                  <span className={`h-2.5 w-2.5 rounded-full ${item.dotBg}`} />
+                  <span>{item.label}</span>
+                </div>
+              ))}
+              <div className="flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-white/90" />
+                <span>Note</span>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
 
       {/* Bottom Sheet Modal for Marking Day */}
-      {editingDate && (
+      {editingDate && activeStaff && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={closeDayEditor}
@@ -298,7 +476,7 @@ export function AttendanceTab({
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <p className="text-xs font-medium text-emerald-400">
-                  Attendance Mark Karein
+                  {activeStaff.name} • Attendance Mark Karein
                 </p>
                 <h3 className="text-lg font-bold text-white">
                   {formatFriendlyDate(editingDate)} ({editingDate})
@@ -369,7 +547,7 @@ export function AttendanceTab({
             </div>
 
             <div className="mt-5 flex gap-2.5">
-              {attendance[editingDate] && (
+              {activeAttendance[editingDate] && (
                 <button
                   type="button"
                   onClick={handleClearDay}

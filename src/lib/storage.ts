@@ -1,17 +1,37 @@
+import { computeAllStaffMonthSummaries } from "@/lib/attendance";
 import { ATTENDANCE_STATUS_MAP, EXPENSE_CATEGORIES } from "@/lib/constants";
+import { getTodayKey } from "@/lib/format";
 import {
   AttendanceRecord,
   AttendanceStatus,
   ExpenseCategory,
   ExpenseRecord,
   HisaabData,
+  StaffMember,
+  StaffMonthSummary,
 } from "@/types/hisaab";
 
 const STORAGE_KEY = "hisaab_app_data_v1";
+export const DEFAULT_MAIN_STAFF_ID = "staff-main";
+
+export function createDefaultMainStaff(): StaffMember {
+  const now = new Date().toISOString();
+  return {
+    id: DEFAULT_MAIN_STAFF_ID,
+    name: "Main",
+    mobile: undefined,
+    monthlySalary: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
 
 export const EMPTY_HISAAB_DATA: HisaabData = {
-  version: 1,
-  attendance: {},
+  version: 2,
+  staff: [createDefaultMainStaff()],
+  staffAttendance: {
+    [DEFAULT_MAIN_STAFF_ID]: {},
+  },
   expenses: [],
   monthlyBudget: null,
 };
@@ -32,6 +52,39 @@ function isDateKey(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
+function sanitizeAttendanceMap(
+  rawMap: unknown
+): Record<string, AttendanceRecord> {
+  const clean: Record<string, AttendanceRecord> = {};
+  if (!rawMap || typeof rawMap !== "object") return clean;
+
+  for (const [key, val] of Object.entries(rawMap as Record<string, unknown>)) {
+    if (!val || typeof val !== "object") continue;
+    const rec = val as Record<string, unknown>;
+    const date = isDateKey(rec.date) ? rec.date : isDateKey(key) ? key : null;
+    if (!date) continue;
+    if (
+      typeof rec.status !== "string" ||
+      !VALID_STATUSES.has(rec.status as AttendanceStatus)
+    ) {
+      continue;
+    }
+    clean[date] = {
+      date,
+      status: rec.status as AttendanceStatus,
+      note:
+        typeof rec.note === "string" && rec.note.trim()
+          ? rec.note.trim()
+          : undefined,
+      updatedAt:
+        typeof rec.updatedAt === "string"
+          ? rec.updatedAt
+          : new Date().toISOString(),
+    };
+  }
+  return clean;
+}
+
 export function loadHisaabData(): HisaabData {
   if (typeof window === "undefined") {
     return EMPTY_HISAAB_DATA;
@@ -40,7 +93,18 @@ export function loadHisaabData(): HisaabData {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return EMPTY_HISAAB_DATA;
     const parsed = JSON.parse(raw);
-    return sanitizeHisaabData(parsed);
+    const sanitized = sanitizeHisaabData(parsed);
+
+    // If stored data was v1 (had top-level attendance instead of staffAttendance), persist migrated v2 safely
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      (!("staff" in parsed) || (parsed as { version?: number }).version !== 2)
+    ) {
+      saveHisaabData(sanitized);
+    }
+
+    return sanitized;
   } catch {
     return EMPTY_HISAAB_DATA;
   }
@@ -70,34 +134,86 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
   }
 
   const obj = raw as Record<string, unknown>;
-  const cleanAttendance: Record<string, AttendanceRecord> = {};
+  const now = new Date().toISOString();
 
-  if (obj.attendance && typeof obj.attendance === "object") {
-    for (const [key, val] of Object.entries(
-      obj.attendance as Record<string, unknown>
-    )) {
-      if (!val || typeof val !== "object") continue;
-      const rec = val as Record<string, unknown>;
-      const date = isDateKey(rec.date) ? rec.date : isDateKey(key) ? key : null;
-      if (!date) continue;
-      if (
-        typeof rec.status !== "string" ||
-        !VALID_STATUSES.has(rec.status as AttendanceStatus)
-      ) {
-        continue;
+  // Sanitize staff list; migrate v1 if missing
+  const cleanStaff: StaffMember[] = [];
+  const seenStaffIds = new Set<string>();
+
+  if (Array.isArray(obj.staff)) {
+    for (const item of obj.staff) {
+      if (!item || typeof item !== "object") continue;
+      const s = item as Record<string, unknown>;
+      const name = typeof s.name === "string" ? s.name.trim() : "";
+      if (!name) continue;
+      const id =
+        typeof s.id === "string" && s.id.trim()
+          ? s.id.trim()
+          : `staff-${Math.random().toString(36).slice(2, 9)}`;
+      if (seenStaffIds.has(id)) continue;
+      seenStaffIds.add(id);
+
+      let monthlySalary: number | null = null;
+      if (s.monthlySalary !== null && s.monthlySalary !== undefined) {
+        const parsedSalary = Number(s.monthlySalary);
+        if (Number.isFinite(parsedSalary) && parsedSalary > 0) {
+          monthlySalary = Math.round(parsedSalary * 100) / 100;
+        }
       }
-      cleanAttendance[date] = {
-        date,
-        status: rec.status as AttendanceStatus,
-        note: typeof rec.note === "string" && rec.note.trim() ? rec.note.trim() : undefined,
-        updatedAt:
-          typeof rec.updatedAt === "string"
-            ? rec.updatedAt
-            : new Date().toISOString(),
+
+      cleanStaff.push({
+        id,
+        name,
+        mobile:
+          typeof s.mobile === "string" && s.mobile.trim()
+            ? s.mobile.trim()
+            : undefined,
+        monthlySalary,
+        createdAt: typeof s.createdAt === "string" ? s.createdAt : now,
+        updatedAt: typeof s.updatedAt === "string" ? s.updatedAt : now,
+      });
+    }
+  }
+
+  if (cleanStaff.length === 0) {
+    cleanStaff.push(createDefaultMainStaff());
+    seenStaffIds.add(DEFAULT_MAIN_STAFF_ID);
+  }
+
+  const cleanStaffAttendance: Record<
+    string,
+    Record<string, AttendanceRecord>
+  > = {};
+
+  for (const member of cleanStaff) {
+    cleanStaffAttendance[member.id] = {};
+  }
+
+  // Case A: v2 staffAttendance map
+  if (obj.staffAttendance && typeof obj.staffAttendance === "object") {
+    for (const [staffId, rawRecords] of Object.entries(
+      obj.staffAttendance as Record<string, unknown>
+    )) {
+      if (!seenStaffIds.has(staffId)) continue;
+      cleanStaffAttendance[staffId] = sanitizeAttendanceMap(rawRecords);
+    }
+  }
+
+  // Case B: v1 flat attendance object -> safely move to "Main" (or first staff member)
+  if (obj.attendance && typeof obj.attendance === "object") {
+    const legacyRecords = sanitizeAttendanceMap(obj.attendance);
+    if (Object.keys(legacyRecords).length > 0) {
+      const targetId = seenStaffIds.has(DEFAULT_MAIN_STAFF_ID)
+        ? DEFAULT_MAIN_STAFF_ID
+        : cleanStaff[0].id;
+      cleanStaffAttendance[targetId] = {
+        ...legacyRecords,
+        ...cleanStaffAttendance[targetId],
       };
     }
   }
 
+  // Sanitize expenses
   const cleanExpenses: ExpenseRecord[] = [];
   if (Array.isArray(obj.expenses)) {
     for (const item of obj.expenses) {
@@ -112,7 +228,6 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
           ? (exp.category as ExpenseCategory)
           : "Other";
 
-      const now = new Date().toISOString();
       cleanExpenses.push({
         id:
           typeof exp.id === "string" && exp.id.trim()
@@ -140,10 +255,38 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
   }
 
   return {
-    version: 1,
-    attendance: cleanAttendance,
+    version: 2,
+    staff: cleanStaff,
+    staffAttendance: cleanStaffAttendance,
     expenses: cleanExpenses,
     monthlyBudget,
+  };
+}
+
+export interface HisaabBackupPayload extends HisaabData {
+  exportedAt: string;
+  staffSummary: Record<string, StaffMonthSummary[]>;
+}
+
+export function buildJsonBackupPayload(data: HisaabData): HisaabBackupPayload {
+  const monthKeys = new Set<string>();
+  monthKeys.add(getTodayKey().slice(0, 7));
+
+  for (const recordsMap of Object.values(data.staffAttendance)) {
+    for (const rec of Object.values(recordsMap)) {
+      monthKeys.add(rec.date.slice(0, 7));
+    }
+  }
+
+  const staffSummary: Record<string, StaffMonthSummary[]> = {};
+  for (const monthKey of Array.from(monthKeys).sort()) {
+    staffSummary[monthKey] = computeAllStaffMonthSummaries(data, monthKey);
+  }
+
+  return {
+    ...data,
+    exportedAt: new Date().toISOString(),
+    staffSummary,
   };
 }
 
@@ -163,39 +306,49 @@ function csvRow(cells: Array<string | number>): string {
 }
 
 export function buildMonthCsv(data: HisaabData, monthKey: string): string {
-  const attendanceRows = Object.values(data.attendance)
-    .filter((rec) => rec.date.startsWith(monthKey))
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const staffSummaries = computeAllStaffMonthSummaries(data, monthKey);
+
+  const attendanceRows: Array<{
+    date: string;
+    staffName: string;
+    statusLabel: string;
+    note: string;
+  }> = [];
+
+  for (const member of data.staff) {
+    const recordsMap = data.staffAttendance[member.id] ?? {};
+    for (const rec of Object.values(recordsMap)) {
+      if (!rec.date.startsWith(monthKey)) continue;
+      attendanceRows.push({
+        date: rec.date,
+        staffName: member.name,
+        statusLabel: ATTENDANCE_STATUS_MAP[rec.status].label,
+        note: rec.note ?? "",
+      });
+    }
+  }
+
+  attendanceRows.sort((a, b) => {
+    if (a.date !== b.date) return a.date.localeCompare(b.date);
+    return a.staffName.localeCompare(b.staffName);
+  });
 
   const expenseRows = data.expenses
     .filter((exp) => exp.date.startsWith(monthKey))
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  const counts = {
-    present: 0,
-    absent: 0,
-    leave: 0,
-    half_day: 0,
-    holiday: 0,
-  };
-
-  for (const rec of attendanceRows) {
-    counts[rec.status] += 1;
-  }
-
-  const totalWorkingDays = counts.present + counts.half_day * 0.5;
   const totalKharcha = expenseRows.reduce((sum, item) => sum + item.amount, 0);
+  const totalPayable = staffSummaries.reduce(
+    (sum, s) => sum + (s.payableAmount ?? 0),
+    0
+  );
 
   const lines: string[] = [];
   lines.push(csvRow(["Hisaab Monthly Report", monthKey]));
   lines.push("");
-  lines.push(csvRow(["SUMMARY", "VALUE"]));
-  lines.push(csvRow(["Present Days", counts.present]));
-  lines.push(csvRow(["Absent Days", counts.absent]));
-  lines.push(csvRow(["Leave Days", counts.leave]));
-  lines.push(csvRow(["Half Days (0.5 each)", counts.half_day]));
-  lines.push(csvRow(["Holidays / Week Off", counts.holiday]));
-  lines.push(csvRow(["Total Working Days", totalWorkingDays]));
+  lines.push(csvRow(["OVERALL SUMMARY", "VALUE"]));
+  lines.push(csvRow(["Total Staff", data.staff.length]));
+  lines.push(csvRow(["Total Staff Payable (INR)", Math.round(totalPayable * 100) / 100]));
   lines.push(csvRow(["Total Kharcha (INR)", totalKharcha]));
   lines.push(
     csvRow([
@@ -205,19 +358,48 @@ export function buildMonthCsv(data: HisaabData, monthKey: string): string {
   );
 
   lines.push("");
+  lines.push(csvRow(["STAFF SUMMARY"]));
+  lines.push(
+    csvRow([
+      "Staff Name",
+      "Mobile",
+      "Monthly Salary (INR)",
+      "Days in Month",
+      "Present",
+      "Half Day (0.5)",
+      "Absent",
+      "Leave",
+      "Holiday (Paid)",
+      "Working Days",
+      "Payable Amount (INR)",
+    ])
+  );
+  for (const summary of staffSummaries) {
+    lines.push(
+      csvRow([
+        summary.staffName,
+        summary.mobile ?? "",
+        summary.monthlySalary !== null ? summary.monthlySalary : "Not Set",
+        summary.daysInMonth,
+        summary.present,
+        summary.halfDay,
+        summary.absent,
+        summary.leave,
+        summary.holiday,
+        summary.workingDays,
+        summary.payableAmount !== null ? summary.payableAmount : "Not Set",
+      ])
+    );
+  }
+
+  lines.push("");
   lines.push(csvRow(["ATTENDANCE"]));
-  lines.push(csvRow(["Date", "Status", "Note"]));
+  lines.push(csvRow(["Date", "Staff Name", "Status", "Note"]));
   if (attendanceRows.length === 0) {
-    lines.push(csvRow(["No attendance entries", "", ""]));
+    lines.push(csvRow(["No attendance entries", "", "", ""]));
   } else {
-    for (const rec of attendanceRows) {
-      lines.push(
-        csvRow([
-          rec.date,
-          ATTENDANCE_STATUS_MAP[rec.status].label,
-          rec.note ?? "",
-        ])
-      );
+    for (const row of attendanceRows) {
+      lines.push(csvRow([row.date, row.staffName, row.statusLabel, row.note]));
     }
   }
 
