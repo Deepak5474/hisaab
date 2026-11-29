@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   CalendarCheck2,
   CalendarDays,
@@ -60,6 +61,7 @@ interface AttendanceTabProps {
   adminSecondsLeft: number;
   onRequireAdmin: (reason: string, action: () => void) => void;
   onLockAdminNow: () => void;
+  externalOverlayOpen?: boolean;
 }
 
 function formatCountdown(totalSeconds: number): string {
@@ -80,6 +82,7 @@ export function AttendanceTab({
   adminSecondsLeft,
   onRequireAdmin,
   onLockAdminNow,
+  externalOverlayOpen = false,
 }: AttendanceTabProps) {
   const t = getStrings(data.language);
   const now = new Date();
@@ -89,6 +92,11 @@ export function AttendanceTab({
   const [editingDate, setEditingDate] = useState<string | null>(null);
   const [draftStatus, setDraftStatus] = useState<AttendanceStatus>("present");
   const [draftNote, setDraftNote] = useState("");
+  const [isSlipOpen, setIsSlipOpen] = useState(false);
+
+  const isSwipeDisabled = Boolean(
+    externalOverlayOpen || editingDate || isSlipOpen
+  );
 
   // Swipe gesture state
   const swipeTouchRef = useRef<{
@@ -99,6 +107,26 @@ export function AttendanceTab({
   } | null>(null);
   const [dragPx, setDragPx] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+
+  useEffect(() => {
+    if (isSwipeDisabled) {
+      swipeTouchRef.current = null;
+      setIsDragging(false);
+      setDragPx(0);
+    }
+  }, [isSwipeDisabled]);
+
+  useEffect(() => {
+    if (!editingDate) return;
+    const prevBody = document.body.style.overflow;
+    const prevHtml = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevBody;
+      document.documentElement.style.overflow = prevHtml;
+    };
+  }, [editingDate]);
 
   const activeIndex = Math.max(0, VIEW_ORDER.indexOf(subView));
 
@@ -237,7 +265,9 @@ export function AttendanceTab({
     : null;
 
   const handleSwipeStart = (e: React.TouchEvent) => {
-    const touch = e.touches[0];
+    if (isSwipeDisabled) return;
+    const touch = e.touches?.[0];
+    if (!touch) return;
     const target = e.target as HTMLElement | null;
     const hScrollEl = target?.closest('[data-hscroll="true"]');
     const shouldIgnore =
@@ -256,10 +286,10 @@ export function AttendanceTab({
   };
 
   const handleSwipeMove = (e: React.TouchEvent) => {
+    if (isSwipeDisabled) return;
     const state = swipeTouchRef.current;
-    if (!state || state.ignore) return;
-
-    const touch = e.touches[0];
+    const touch = e.touches?.[0];
+    if (!state || state.ignore || !touch) return;
     const dx = touch.clientX - state.x;
     const dy = touch.clientY - state.y;
 
@@ -284,6 +314,12 @@ export function AttendanceTab({
   };
 
   const handleSwipeEnd = () => {
+    if (isSwipeDisabled) {
+      swipeTouchRef.current = null;
+      setIsDragging(false);
+      setDragPx(0);
+      return;
+    }
     const state = swipeTouchRef.current;
     if (state && !state.ignore && state.lockedAxis === "x") {
       if (dragPx < -55 && activeIndex < VIEW_ORDER.length - 1) {
@@ -692,21 +728,28 @@ export function AttendanceTab({
                 onSelectStaff(staffId);
                 onChangeSubView("calendar");
               }}
+              onSlipOpenChange={setIsSlipOpen}
             />
           </div>
         </div>
       </div>
 
       {/* Bottom Sheet Modal for Marking Day */}
-      {editingDate && activeStaff && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
-          onClick={closeDayEditor}
-        >
+      {editingDate &&
+        activeStaff &&
+        typeof document !== "undefined" &&
+        createPortal(
           <div
-            className="h-glass-modal h-animate-modal w-full max-w-md rounded-t-3xl p-5 pb-7 sm:rounded-3xl"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[70] flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+            onClick={closeDayEditor}
+            onTouchStart={(e) => e.stopPropagation()}
+            onTouchMove={(e) => e.stopPropagation()}
+            onTouchEnd={(e) => e.stopPropagation()}
           >
+            <div
+              className="h-glass-modal h-animate-modal w-full max-w-md rounded-t-3xl p-5 pb-7 sm:rounded-3xl"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <p className="text-xs font-medium text-[var(--h-accent-text)]">
@@ -812,8 +855,9 @@ export function AttendanceTab({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }

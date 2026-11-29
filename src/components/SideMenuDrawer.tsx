@@ -89,6 +89,18 @@ export function SideMenuDrawer({
   }, [isOpen]);
 
   useEffect(() => {
+    if (!isOpen && !isEditProfileOpen) return;
+    const prevBody = document.body.style.overflow;
+    const prevHtml = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevBody;
+      document.documentElement.style.overflow = prevHtml;
+    };
+  }, [isOpen, isEditProfileOpen]);
+
+  useEffect(() => {
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -160,14 +172,15 @@ export function SideMenuDrawer({
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
-    const t = e.touches[0];
+    const t = e.touches?.[0];
+    if (!t) return;
     touchStartRef.current = { x: t.clientX, y: t.clientY };
     setDragOffsetX(0);
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    if (!touchStartRef.current) return;
-    const t = e.touches[0];
+    const t = e.touches?.[0];
+    if (!touchStartRef.current || !t) return;
     const dx = t.clientX - touchStartRef.current.x;
     const dy = t.clientY - touchStartRef.current.y;
     if (dx < 0 && Math.abs(dx) > Math.abs(dy)) {

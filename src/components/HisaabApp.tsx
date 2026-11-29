@@ -777,6 +777,7 @@ export function HisaabApp() {
                 adminSecondsLeft={adminSecondsLeft}
                 onRequireAdmin={handleRequireAdmin}
                 onLockAdminNow={() => setAdminUnlockedUntil(null)}
+                externalOverlayOpen={isSideMenuOpen || Boolean(pendingAdminAction)}
               />
             )}
 

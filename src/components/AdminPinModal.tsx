@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { ShieldAlert, X } from "lucide-react";
 import { verifySecret } from "@/lib/crypto";
 import { SecurityConfig } from "@/types/hisaab";
@@ -56,6 +57,20 @@ export function AdminPinModal({
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
+
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    const prevBody = document.body.style.overflow;
+    const prevHtml = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevBody;
+      document.documentElement.style.overflow = prevHtml;
+    };
+  }, []);
 
   useEffect(() => {
     const g = readAdminGuard();
@@ -123,10 +138,15 @@ export function AdminPinModal({
     }
   };
 
-  return (
+  if (!mounted) return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
+      onTouchStart={(e) => e.stopPropagation()}
+      onTouchMove={(e) => e.stopPropagation()}
+      onTouchEnd={(e) => e.stopPropagation()}
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -195,6 +215,7 @@ export function AdminPinModal({
           </p>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

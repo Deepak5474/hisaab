@@ -24,6 +24,7 @@ interface StaffMonthSummaryProps {
   monthKey: string;
   daysInMonth: number;
   onSelectStaffCalendar: (staffId: string) => void;
+  onSlipOpenChange?: (isOpen: boolean) => void;
 }
 
 export function StaffMonthSummary({
@@ -31,6 +32,7 @@ export function StaffMonthSummary({
   monthKey,
   daysInMonth,
   onSelectStaffCalendar,
+  onSlipOpenChange,
 }: StaffMonthSummaryProps) {
   const t = getStrings(data.language);
   const [slipSummary, setSlipSummary] =
@@ -258,6 +260,7 @@ export function StaffMonthSummary({
                     onClick={(e) => {
                       e.stopPropagation();
                       setSlipSummary(row);
+                      onSlipOpenChange?.(true);
                     }}
                   >
                     <button
@@ -288,7 +291,10 @@ export function StaffMonthSummary({
           summary={slipSummary}
           language={data.language}
           theme={data.theme}
-          onClose={() => setSlipSummary(null)}
+          onClose={() => {
+            setSlipSummary(null);
+            onSlipOpenChange?.(false);
+          }}
         />
       )}
     </div>
