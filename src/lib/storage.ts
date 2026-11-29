@@ -2,11 +2,13 @@ import { computeAllStaffMonthSummaries } from "@/lib/attendance";
 import { ATTENDANCE_STATUS_MAP, EXPENSE_CATEGORIES } from "@/lib/constants";
 import { getTodayKey } from "@/lib/format";
 import {
+  AttendanceChangeLogEntry,
   AttendanceRecord,
   AttendanceStatus,
   ExpenseCategory,
   ExpenseRecord,
   HisaabData,
+  SecurityConfig,
   StaffMember,
   StaffMonthSummary,
 } from "@/types/hisaab";
@@ -27,13 +29,15 @@ export function createDefaultMainStaff(): StaffMember {
 }
 
 export const EMPTY_HISAAB_DATA: HisaabData = {
-  version: 2,
+  version: 3,
   staff: [createDefaultMainStaff()],
   staffAttendance: {
     [DEFAULT_MAIN_STAFF_ID]: {},
   },
   expenses: [],
   monthlyBudget: null,
+  security: null,
+  changeLog: [],
 };
 
 const VALID_STATUSES = new Set<AttendanceStatus>([
@@ -85,6 +89,84 @@ function sanitizeAttendanceMap(
   return clean;
 }
 
+function sanitizeSecurityConfig(raw: unknown): SecurityConfig | null {
+  if (!raw || typeof raw !== "object") return null;
+  const sec = raw as Record<string, unknown>;
+  const ownerName =
+    typeof sec.ownerName === "string" ? sec.ownerName.trim() : "";
+  const appPinHash =
+    typeof sec.appPinHash === "string" ? sec.appPinHash.trim() : "";
+  const appPinSalt =
+    typeof sec.appPinSalt === "string" ? sec.appPinSalt.trim() : "";
+  const adminPinHash =
+    typeof sec.adminPinHash === "string" ? sec.adminPinHash.trim() : "";
+  const adminPinSalt =
+    typeof sec.adminPinSalt === "string" ? sec.adminPinSalt.trim() : "";
+  const recoveryCodeHash =
+    typeof sec.recoveryCodeHash === "string" ? sec.recoveryCodeHash.trim() : "";
+  const recoveryCodeSalt =
+    typeof sec.recoveryCodeSalt === "string" ? sec.recoveryCodeSalt.trim() : "";
+
+  if (
+    !ownerName ||
+    !appPinHash ||
+    !appPinSalt ||
+    !adminPinHash ||
+    !adminPinSalt ||
+    !recoveryCodeHash ||
+    !recoveryCodeSalt
+  ) {
+    return null;
+  }
+
+  const now = new Date().toISOString();
+  return {
+    ownerName,
+    appPinHash,
+    appPinSalt,
+    adminPinHash,
+    adminPinSalt,
+    recoveryCodeHash,
+    recoveryCodeSalt,
+    createdAt: typeof sec.createdAt === "string" ? sec.createdAt : now,
+    updatedAt: typeof sec.updatedAt === "string" ? sec.updatedAt : now,
+  };
+}
+
+function sanitizeChangeLog(raw: unknown): AttendanceChangeLogEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const clean: AttendanceChangeLogEntry[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const entry = item as Record<string, unknown>;
+    if (
+      !isDateKey(entry.dateEdited) ||
+      typeof entry.staffName !== "string" ||
+      typeof entry.oldStatus !== "string" ||
+      typeof entry.newStatus !== "string"
+    ) {
+      continue;
+    }
+    clean.push({
+      id:
+        typeof entry.id === "string" && entry.id.trim()
+          ? entry.id
+          : `log-${Math.random().toString(36).slice(2, 9)}`,
+      dateEdited: entry.dateEdited,
+      staffId:
+        typeof entry.staffId === "string" ? entry.staffId : DEFAULT_MAIN_STAFF_ID,
+      staffName: entry.staffName,
+      oldStatus: entry.oldStatus,
+      newStatus: entry.newStatus,
+      changedAt:
+        typeof entry.changedAt === "string"
+          ? entry.changedAt
+          : new Date().toISOString(),
+    });
+  }
+  return clean.slice(0, 200);
+}
+
 export function loadHisaabData(): HisaabData {
   if (typeof window === "undefined") {
     return EMPTY_HISAAB_DATA;
@@ -95,11 +177,11 @@ export function loadHisaabData(): HisaabData {
     const parsed = JSON.parse(raw);
     const sanitized = sanitizeHisaabData(parsed);
 
-    // If stored data was v1 (had top-level attendance instead of staffAttendance), persist migrated v2 safely
+    // Persist upgrade cleanly if data was v1 or v2
     if (
       parsed &&
       typeof parsed === "object" &&
-      (!("staff" in parsed) || (parsed as { version?: number }).version !== 2)
+      (parsed as { version?: number }).version !== 3
     ) {
       saveHisaabData(sanitized);
     }
@@ -189,7 +271,6 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
     cleanStaffAttendance[member.id] = {};
   }
 
-  // Case A: v2 staffAttendance map
   if (obj.staffAttendance && typeof obj.staffAttendance === "object") {
     for (const [staffId, rawRecords] of Object.entries(
       obj.staffAttendance as Record<string, unknown>
@@ -199,7 +280,7 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
     }
   }
 
-  // Case B: v1 flat attendance object -> safely move to "Main" (or first staff member)
+  // Legacy v1 flat attendance object -> safely move to "Main" (or first staff member)
   if (obj.attendance && typeof obj.attendance === "object") {
     const legacyRecords = sanitizeAttendanceMap(obj.attendance);
     if (Object.keys(legacyRecords).length > 0) {
@@ -213,7 +294,6 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
     }
   }
 
-  // Sanitize expenses
   const cleanExpenses: ExpenseRecord[] = [];
   if (Array.isArray(obj.expenses)) {
     for (const item of obj.expenses) {
@@ -255,11 +335,13 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
   }
 
   return {
-    version: 2,
+    version: 3,
     staff: cleanStaff,
     staffAttendance: cleanStaffAttendance,
     expenses: cleanExpenses,
     monthlyBudget,
+    security: sanitizeSecurityConfig(obj.security),
+    changeLog: sanitizeChangeLog(obj.changeLog),
   };
 }
 
@@ -283,6 +365,7 @@ export function buildJsonBackupPayload(data: HisaabData): HisaabBackupPayload {
     staffSummary[monthKey] = computeAllStaffMonthSummaries(data, monthKey);
   }
 
+  // Note: `security` only ever holds salted hashes (no plaintext PINs)
   return {
     ...data,
     exportedAt: new Date().toISOString(),
@@ -348,7 +431,9 @@ export function buildMonthCsv(data: HisaabData, monthKey: string): string {
   lines.push("");
   lines.push(csvRow(["OVERALL SUMMARY", "VALUE"]));
   lines.push(csvRow(["Total Staff", data.staff.length]));
-  lines.push(csvRow(["Total Staff Payable (INR)", Math.round(totalPayable * 100) / 100]));
+  lines.push(
+    csvRow(["Total Staff Payable (INR)", Math.round(totalPayable * 100) / 100])
+  );
   lines.push(csvRow(["Total Kharcha (INR)", totalKharcha]));
   lines.push(
     csvRow([
@@ -414,6 +499,5 @@ export function buildMonthCsv(data: HisaabData, monthKey: string): string {
     }
   }
 
-  // UTF-8 BOM so Microsoft Excel opens Rupee symbol and text cleanly
   return "\uFEFF" + lines.join("\r\n");
 }

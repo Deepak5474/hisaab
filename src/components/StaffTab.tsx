@@ -32,6 +32,7 @@ interface StaffTabProps {
   ) => void;
   onDeleteStaff: (id: string) => void;
   onViewStaffCalendar: (id: string) => void;
+  onRequireAdmin: (reason: string, action: () => void) => void;
 }
 
 export function StaffTab({
@@ -40,6 +41,7 @@ export function StaffTab({
   onUpdateStaff,
   onDeleteStaff,
   onViewStaffCalendar,
+  onRequireAdmin,
 }: StaffTabProps) {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -257,8 +259,13 @@ export function StaffTab({
                     <button
                       type="button"
                       onClick={() => {
-                        onDeleteStaff(member.id);
-                        setConfirmDeleteId(null);
+                        onRequireAdmin(
+                          `${member.name} ko delete karne ke liye Admin PIN daalein`,
+                          () => {
+                            onDeleteStaff(member.id);
+                            setConfirmDeleteId(null);
+                          }
+                        );
                       }}
                       className="flex-1 rounded-xl bg-rose-500 py-2 text-xs font-extrabold text-white"
                     >

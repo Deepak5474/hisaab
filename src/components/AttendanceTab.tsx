@@ -5,7 +5,9 @@ import {
   CalendarCheck2,
   CalendarDays,
   Check,
+  Lock,
   MessageSquare,
+  ShieldCheck,
   TableProperties,
   Trash2,
   UserCheck,
@@ -50,6 +52,16 @@ interface AttendanceTabProps {
     note: string
   ) => void;
   onDeleteDay: (staffId: string, dateKey: string) => void;
+  isAdminUnlocked: boolean;
+  adminSecondsLeft: number;
+  onRequireAdmin: (reason: string, action: () => void) => void;
+  onLockAdminNow: () => void;
+}
+
+function formatCountdown(totalSeconds: number): string {
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
 export function AttendanceTab({
@@ -60,6 +72,10 @@ export function AttendanceTab({
   onChangeSubView,
   onSaveDay,
   onDeleteDay,
+  isAdminUnlocked,
+  adminSecondsLeft,
+  onRequireAdmin,
+  onLockAdminNow,
 }: AttendanceTabProps) {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
@@ -81,11 +97,22 @@ export function AttendanceTab({
   const isCurrentMonth =
     year === now.getFullYear() && monthIndex === now.getMonth();
 
-  const openDayEditor = (dateKey: string) => {
+  const openDayEditorNow = (dateKey: string) => {
     const existing = activeAttendance[dateKey];
     setEditingDate(dateKey);
     setDraftStatus(existing ? existing.status : "present");
     setDraftNote(existing?.note ?? "");
+  };
+
+  const openDayEditor = (dateKey: string) => {
+    if (dateKey < todayKey && !isAdminUnlocked) {
+      onRequireAdmin(
+        `${activeStaff?.name ?? "Staff"} ki past date (${dateKey}) attendance edit karne ke liye Admin PIN daalein`,
+        () => openDayEditorNow(dateKey)
+      );
+      return;
+    }
+    openDayEditorNow(dateKey);
   };
 
   const closeDayEditor = () => {
@@ -94,12 +121,32 @@ export function AttendanceTab({
 
   const handleSave = () => {
     if (!editingDate || !activeStaff) return;
+    if (editingDate < todayKey && !isAdminUnlocked) {
+      onRequireAdmin(
+        "Back-date session lock ho gaya hai. Save karne ke liye Admin PIN daalein",
+        () => {
+          onSaveDay(activeStaff.id, editingDate, draftStatus, draftNote);
+          setEditingDate(null);
+        }
+      );
+      return;
+    }
     onSaveDay(activeStaff.id, editingDate, draftStatus, draftNote);
     setEditingDate(null);
   };
 
   const handleClearDay = () => {
     if (!editingDate || !activeStaff) return;
+    if (editingDate < todayKey && !isAdminUnlocked) {
+      onRequireAdmin(
+        "Back-date session lock ho gaya hai. Clear karne ke liye Admin PIN daalein",
+        () => {
+          onDeleteDay(activeStaff.id, editingDate);
+          setEditingDate(null);
+        }
+      );
+      return;
+    }
     onDeleteDay(activeStaff.id, editingDate);
     setEditingDate(null);
   };
@@ -156,6 +203,27 @@ export function AttendanceTab({
 
   return (
     <div className="space-y-4">
+      {/* Admin 5-minute Unlock Indicator */}
+      {isAdminUnlocked && (
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-amber-400" />
+            <span>
+              Back-date edit unlocked:{" "}
+              <strong>{formatCountdown(adminSecondsLeft)}</strong>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onLockAdminNow}
+            className="flex items-center gap-1 rounded-lg border border-amber-500/40 bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-amber-300"
+          >
+            <Lock className="h-3 w-3" />
+            Lock Now
+          </button>
+        </div>
+      )}
+
       {/* Sub-view Switcher: Calendar | Aaj ki Haziri | Summary */}
       <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-800 bg-slate-900/90 p-1.5">
         <button

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
   IndianRupee,
@@ -8,6 +8,8 @@ import {
   Users,
   WifiOff,
 } from "lucide-react";
+import { ATTENDANCE_STATUS_MAP } from "@/lib/constants";
+import { getTodayKey } from "@/lib/format";
 import {
   clearHisaabData,
   DEFAULT_MAIN_STAFF_ID,
@@ -17,14 +19,22 @@ import {
 } from "@/lib/storage";
 import {
   AppTab,
+  AttendanceChangeLogEntry,
   AttendanceStatus,
   ExpenseCategory,
   HisaabData,
+  SecurityConfig,
 } from "@/types/hisaab";
+import { AdminPinModal } from "./AdminPinModal";
 import { AttendanceSubView, AttendanceTab } from "./AttendanceTab";
 import { KharchaTab } from "./KharchaTab";
+import { PinLockScreen } from "./PinLockScreen";
+import { PinSetupScreen } from "./PinSetupScreen";
 import { SettingsTab } from "./SettingsTab";
 import { StaffTab } from "./StaffTab";
+
+const BACKGROUND_LOCK_MS = 2 * 60 * 1000; // 2 minutes
+const ADMIN_UNLOCK_MS = 2 * 60 * 1000; // 2 minutes
 
 function generateId(prefix: string): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
@@ -44,6 +54,19 @@ export function HisaabApp() {
   const [hydrated, setHydrated] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
 
+  // Lock & Admin session state
+  const [isAppLocked, setIsAppLocked] = useState(true);
+  const [adminUnlockedUntil, setAdminUnlockedUntil] = useState<number | null>(
+    null
+  );
+  const [adminSecondsLeft, setAdminSecondsLeft] = useState(0);
+  const [pendingAdminAction, setPendingAdminAction] = useState<{
+    reason: string;
+    action: () => void;
+  } | null>(null);
+
+  const backgroundTimestampRef = useRef<number | null>(null);
+
   useEffect(() => {
     const loaded = loadHisaabData();
     setData(loaded);
@@ -52,6 +75,8 @@ export function HisaabApp() {
         ? prev
         : loaded.staff[0]?.id ?? DEFAULT_MAIN_STAFF_ID
     );
+    // Lock on open whenever PIN security is configured
+    setIsAppLocked(Boolean(loaded.security));
     setHydrated(true);
 
     const updateOnlineStatus = () => {
@@ -66,12 +91,97 @@ export function HisaabApp() {
     };
   }, []);
 
+  // Auto-lock app after 2 minutes in background
+  useEffect(() => {
+    if (!data.security) return;
+
+    const markBackgrounded = () => {
+      if (backgroundTimestampRef.current === null) {
+        backgroundTimestampRef.current = Date.now();
+      }
+    };
+
+    const checkForegroundReturn = () => {
+      const hiddenAt = backgroundTimestampRef.current;
+      backgroundTimestampRef.current = null;
+      if (hiddenAt !== null && Date.now() - hiddenAt >= BACKGROUND_LOCK_MS) {
+        setIsAppLocked(true);
+        setAdminUnlockedUntil(null);
+        setPendingAdminAction(null);
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        markBackgrounded();
+      } else {
+        checkForegroundReturn();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("pagehide", markBackgrounded);
+    window.addEventListener("pageshow", checkForegroundReturn);
+    window.addEventListener("focus", checkForegroundReturn);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("pagehide", markBackgrounded);
+      window.removeEventListener("pageshow", checkForegroundReturn);
+      window.removeEventListener("focus", checkForegroundReturn);
+    };
+  }, [data.security]);
+
+  // Admin 5-minute countdown timer
+  useEffect(() => {
+    if (!adminUnlockedUntil) {
+      setAdminSecondsLeft(0);
+      return;
+    }
+
+    const tick = () => {
+      const remaining = adminUnlockedUntil - Date.now();
+      if (remaining <= 0) {
+        setAdminUnlockedUntil(null);
+        setAdminSecondsLeft(0);
+      } else {
+        setAdminSecondsLeft(Math.ceil(remaining / 1000));
+      }
+    };
+
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [adminUnlockedUntil]);
+
+  const isAdminUnlocked =
+    adminUnlockedUntil !== null && Date.now() < adminUnlockedUntil;
+
   const updateData = (updater: (prev: HisaabData) => HisaabData) => {
     setData((prev) => {
       const next = updater(prev);
       saveHisaabData(next);
       return next;
     });
+  };
+
+  const handleRequireAdmin = (reason: string, action: () => void) => {
+    if (!data.security || isAdminUnlocked) {
+      action();
+      return;
+    }
+    setPendingAdminAction({ reason, action });
+  };
+
+  const handleAdminUnlockSuccess = () => {
+    const until = Date.now() + ADMIN_UNLOCK_MS;
+    setAdminUnlockedUntil(until);
+    setAdminSecondsLeft(Math.ceil(ADMIN_UNLOCK_MS / 1000));
+    const pending = pendingAdminAction;
+    setPendingAdminAction(null);
+    if (pending) {
+      pending.action();
+    }
   };
 
   const handleSaveAttendance = (
@@ -81,33 +191,79 @@ export function HisaabApp() {
     note: string
   ) => {
     const trimmedNote = note.trim();
-    updateData((prev) => ({
-      ...prev,
-      staffAttendance: {
-        ...prev.staffAttendance,
-        [staffId]: {
-          ...(prev.staffAttendance[staffId] ?? {}),
-          [dateKey]: {
-            date: dateKey,
-            status,
-            note: trimmedNote || undefined,
-            updatedAt: new Date().toISOString(),
+    const todayKey = getTodayKey();
+
+    updateData((prev) => {
+      const prevRecord = prev.staffAttendance[staffId]?.[dateKey];
+      const staffMember = prev.staff.find((s) => s.id === staffId);
+      const oldStatusLabel = prevRecord
+        ? ATTENDANCE_STATUS_MAP[prevRecord.status].label
+        : "Not Marked";
+      const newStatusLabel = ATTENDANCE_STATUS_MAP[status].label;
+
+      let nextChangeLog = prev.changeLog;
+      if (dateKey < todayKey) {
+        const entry: AttendanceChangeLogEntry = {
+          id: generateId("log"),
+          dateEdited: dateKey,
+          staffId,
+          staffName: staffMember?.name ?? "Staff",
+          oldStatus: oldStatusLabel,
+          newStatus: newStatusLabel,
+          changedAt: new Date().toISOString(),
+        };
+        nextChangeLog = [entry, ...prev.changeLog].slice(0, 200);
+      }
+
+      return {
+        ...prev,
+        staffAttendance: {
+          ...prev.staffAttendance,
+          [staffId]: {
+            ...(prev.staffAttendance[staffId] ?? {}),
+            [dateKey]: {
+              date: dateKey,
+              status,
+              note: trimmedNote || undefined,
+              updatedAt: new Date().toISOString(),
+            },
           },
         },
-      },
-    }));
+        changeLog: nextChangeLog,
+      };
+    });
   };
 
   const handleDeleteAttendance = (staffId: string, dateKey: string) => {
+    const todayKey = getTodayKey();
+
     updateData((prev) => {
+      const prevRecord = prev.staffAttendance[staffId]?.[dateKey];
+      const staffMember = prev.staff.find((s) => s.id === staffId);
       const currentStaffMap = { ...(prev.staffAttendance[staffId] ?? {}) };
       delete currentStaffMap[dateKey];
+
+      let nextChangeLog = prev.changeLog;
+      if (dateKey < todayKey && prevRecord) {
+        const entry: AttendanceChangeLogEntry = {
+          id: generateId("log"),
+          dateEdited: dateKey,
+          staffId,
+          staffName: staffMember?.name ?? "Staff",
+          oldStatus: ATTENDANCE_STATUS_MAP[prevRecord.status].label,
+          newStatus: "Cleared",
+          changedAt: new Date().toISOString(),
+        };
+        nextChangeLog = [entry, ...prev.changeLog].slice(0, 200);
+      }
+
       return {
         ...prev,
         staffAttendance: {
           ...prev.staffAttendance,
           [staffId]: currentStaffMap,
         },
+        changeLog: nextChangeLog,
       };
     });
   };
@@ -255,7 +411,62 @@ export function HisaabApp() {
     const fresh = EMPTY_HISAAB_DATA;
     setData(fresh);
     setSelectedStaffId(fresh.staff[0]?.id ?? DEFAULT_MAIN_STAFF_ID);
+    setAdminUnlockedUntil(null);
+    setIsAppLocked(false);
   };
+
+  const handleUpdateSecurity = (nextSecurity: SecurityConfig) => {
+    updateData((prev) => ({
+      ...prev,
+      security: nextSecurity,
+    }));
+  };
+
+  if (!hydrated) {
+    return (
+      <div className="min-h-dvh bg-slate-950 px-4 py-8">
+        <div className="mx-auto max-w-md space-y-3">
+          <div className="h-20 animate-pulse rounded-2xl bg-slate-900" />
+          <div className="h-14 animate-pulse rounded-2xl bg-slate-900" />
+          <div className="h-64 animate-pulse rounded-2xl bg-slate-900" />
+        </div>
+      </div>
+    );
+  }
+
+  // 1. First-time PIN setup (preserves all existing staff/attendance/kharcha)
+  if (!data.security) {
+    const hasExistingData =
+      data.expenses.length > 0 ||
+      data.staff.length > 1 ||
+      Object.values(data.staffAttendance).some(
+        (m) => Object.keys(m).length > 0
+      );
+
+    return (
+      <PinSetupScreen
+        hasExistingData={hasExistingData}
+        onComplete={(security) => {
+          handleUpdateSecurity(security);
+          setIsAppLocked(false);
+        }}
+      />
+    );
+  }
+
+  // 2. App lock screen
+  if (isAppLocked) {
+    return (
+      <PinLockScreen
+        security={data.security}
+        onUnlock={() => setIsAppLocked(false)}
+        onResetSecurity={(nextSecurity) => {
+          handleUpdateSecurity(nextSecurity);
+          setIsAppLocked(false);
+        }}
+      />
+    );
+  }
 
   const tabMeta: Record<AppTab, { title: string; subtitle: string }> = {
     attendance: {
@@ -272,7 +483,7 @@ export function HisaabApp() {
     },
     settings: {
       title: "Settings",
-      subtitle: "Backup, Excel CSV & Phone Data",
+      subtitle: "PIN Security, Backup & CSV",
     },
   };
 
@@ -311,59 +522,64 @@ export function HisaabApp() {
 
         {/* Scrollable Content */}
         <main className="flex-1 px-4 pb-24 pt-4">
-          {!hydrated ? (
-            <div className="space-y-3 pt-4">
-              <div className="h-20 animate-pulse rounded-2xl bg-slate-900" />
-              <div className="h-14 animate-pulse rounded-2xl bg-slate-900" />
-              <div className="h-64 animate-pulse rounded-2xl bg-slate-900" />
-            </div>
-          ) : (
-            <>
-              {activeTab === "attendance" && (
-                <AttendanceTab
-                  data={data}
-                  selectedStaffId={selectedStaffId}
-                  onSelectStaff={setSelectedStaffId}
-                  subView={attendanceSubView}
-                  onChangeSubView={setAttendanceSubView}
-                  onSaveDay={handleSaveAttendance}
-                  onDeleteDay={handleDeleteAttendance}
-                />
-              )}
+          {activeTab === "attendance" && (
+            <AttendanceTab
+              data={data}
+              selectedStaffId={selectedStaffId}
+              onSelectStaff={setSelectedStaffId}
+              subView={attendanceSubView}
+              onChangeSubView={setAttendanceSubView}
+              onSaveDay={handleSaveAttendance}
+              onDeleteDay={handleDeleteAttendance}
+              isAdminUnlocked={isAdminUnlocked}
+              adminSecondsLeft={adminSecondsLeft}
+              onRequireAdmin={handleRequireAdmin}
+              onLockAdminNow={() => setAdminUnlockedUntil(null)}
+            />
+          )}
 
-              {activeTab === "staff" && (
-                <StaffTab
-                  staff={data.staff}
-                  onAddStaff={handleAddStaff}
-                  onUpdateStaff={handleUpdateStaff}
-                  onDeleteStaff={handleDeleteStaff}
-                  onViewStaffCalendar={(staffId) => {
-                    setSelectedStaffId(staffId);
-                    setAttendanceSubView("calendar");
-                    setActiveTab("attendance");
-                  }}
-                />
-              )}
+          {activeTab === "staff" && (
+            <StaffTab
+              staff={data.staff}
+              onAddStaff={handleAddStaff}
+              onUpdateStaff={handleUpdateStaff}
+              onDeleteStaff={handleDeleteStaff}
+              onViewStaffCalendar={(staffId) => {
+                setSelectedStaffId(staffId);
+                setAttendanceSubView("calendar");
+                setActiveTab("attendance");
+              }}
+              onRequireAdmin={handleRequireAdmin}
+            />
+          )}
 
-              {activeTab === "kharcha" && (
-                <KharchaTab
-                  expenses={data.expenses}
-                  monthlyBudget={data.monthlyBudget}
-                  onAddExpense={handleAddExpense}
-                  onUpdateExpense={handleUpdateExpense}
-                  onDeleteExpense={handleDeleteExpense}
-                  onSetBudget={handleSetBudget}
-                />
-              )}
+          {activeTab === "kharcha" && (
+            <KharchaTab
+              expenses={data.expenses}
+              monthlyBudget={data.monthlyBudget}
+              onAddExpense={handleAddExpense}
+              onUpdateExpense={handleUpdateExpense}
+              onDeleteExpense={handleDeleteExpense}
+              onSetBudget={handleSetBudget}
+              onRequireAdmin={handleRequireAdmin}
+            />
+          )}
 
-              {activeTab === "settings" && (
-                <SettingsTab
-                  data={data}
-                  onImportData={handleImportData}
-                  onClearAll={handleClearAll}
-                />
-              )}
-            </>
+          {activeTab === "settings" && (
+            <SettingsTab
+              data={data}
+              onImportData={handleImportData}
+              onClearAll={handleClearAll}
+              onUpdateSecurity={handleUpdateSecurity}
+              onRequireAdmin={handleRequireAdmin}
+              isAdminUnlocked={isAdminUnlocked}
+              adminSecondsLeft={adminSecondsLeft}
+              onLockAdminNow={() => setAdminUnlockedUntil(null)}
+              onLockAppNow={() => {
+                setAdminUnlockedUntil(null);
+                setIsAppLocked(true);
+              }}
+            />
           )}
         </main>
 
@@ -427,6 +643,16 @@ export function HisaabApp() {
           </div>
         </nav>
       </div>
+
+      {/* Admin PIN Prompt Modal */}
+      {pendingAdminAction && data.security && (
+        <AdminPinModal
+          reason={pendingAdminAction.reason}
+          security={data.security}
+          onSuccess={handleAdminUnlockSuccess}
+          onClose={() => setPendingAdminAction(null)}
+        />
+      )}
     </div>
   );
 }

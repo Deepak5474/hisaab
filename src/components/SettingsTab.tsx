@@ -6,10 +6,16 @@ import {
   CheckCircle2,
   Download,
   FileSpreadsheet,
+  History,
+  KeyRound,
+  Lock,
+  ShieldCheck,
   Smartphone,
   Trash2,
   Upload,
+  X,
 } from "lucide-react";
+import { generateSaltHex, hashSecret, verifySecret } from "@/lib/crypto";
 import {
   getMonthLabel,
   getTodayKey,
@@ -21,13 +27,19 @@ import {
   buildMonthCsv,
   sanitizeHisaabData,
 } from "@/lib/storage";
-import { HisaabData } from "@/types/hisaab";
+import { HisaabData, SecurityConfig } from "@/types/hisaab";
 import { MonthNavigator } from "./MonthNavigator";
 
 interface SettingsTabProps {
   data: HisaabData;
   onImportData: (nextData: HisaabData) => void;
   onClearAll: () => void;
+  onUpdateSecurity: (nextSecurity: SecurityConfig) => void;
+  onRequireAdmin: (reason: string, action: () => void) => void;
+  isAdminUnlocked: boolean;
+  adminSecondsLeft: number;
+  onLockAdminNow: () => void;
+  onLockAppNow: () => void;
 }
 
 function triggerFileDownload(
@@ -53,10 +65,29 @@ function countAllAttendanceEntries(data: HisaabData): number {
   );
 }
 
+function formatChangeLogTime(iso: string): string {
+  try {
+    return new Date(iso).toLocaleString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
+}
+
 export function SettingsTab({
   data,
   onImportData,
   onClearAll,
+  onUpdateSecurity,
+  onRequireAdmin,
+  isAdminUnlocked,
+  adminSecondsLeft,
+  onLockAdminNow,
+  onLockAppNow,
 }: SettingsTabProps) {
   const now = new Date();
   const [csvYear, setCsvYear] = useState(now.getFullYear());
@@ -67,12 +98,115 @@ export function SettingsTab({
   } | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
+  // Change PIN modal state
+  const [pinModalType, setPinModalType] = useState<"app" | "admin" | null>(
+    null
+  );
+  const [oldPinInput, setOldPinInput] = useState("");
+  const [newPinInput, setNewPinInput] = useState("");
+  const [confirmPinInput, setConfirmPinInput] = useState("");
+  const [pinModalError, setPinModalError] = useState("");
+  const [isUpdatingPin, setIsUpdatingPin] = useState(false);
+
+  // Toggle full change log
+  const [showAllLogs, setShowAllLogs] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const staffCount = data.staff.length;
   const attendanceCount = countAllAttendanceEntries(data);
   const expenseCount = data.expenses.length;
   const csvMonthKey = toMonthKey(csvYear, csvMonthIndex);
+
+  const openChangePinModal = (type: "app" | "admin") => {
+    setPinModalType(type);
+    setOldPinInput("");
+    setNewPinInput("");
+    setConfirmPinInput("");
+    setPinModalError("");
+  };
+
+  const handlePinChangeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pinModalType || !data.security) return;
+
+    if (!/^\d{4}$/.test(oldPinInput)) {
+      setPinModalError("Purana 4-digit PIN daalein.");
+      return;
+    }
+    if (!/^\d{4}$/.test(newPinInput)) {
+      setPinModalError("Naya PIN exact 4 digits ka hona chahiye.");
+      return;
+    }
+    if (newPinInput !== confirmPinInput) {
+      setPinModalError("Dono naye PIN match nahi hue.");
+      return;
+    }
+    if (newPinInput === oldPinInput) {
+      setPinModalError("Naya PIN purane PIN se alag hona chahiye.");
+      return;
+    }
+
+    setPinModalError("");
+    setIsUpdatingPin(true);
+    try {
+      const sec = data.security;
+      const isApp = pinModalType === "app";
+
+      const oldValid = await verifySecret(
+        oldPinInput,
+        isApp ? sec.appPinHash : sec.adminPinHash,
+        isApp ? sec.appPinSalt : sec.adminPinSalt
+      );
+      if (!oldValid) {
+        setPinModalError(
+          isApp ? "Purana App PIN galat hai." : "Purana Admin PIN galat hai."
+        );
+        return;
+      }
+
+      // Ensure App PIN and Admin PIN remain distinct
+      const matchesOther = await verifySecret(
+        newPinInput,
+        isApp ? sec.adminPinHash : sec.appPinHash,
+        isApp ? sec.adminPinSalt : sec.appPinSalt
+      );
+      if (matchesOther) {
+        setPinModalError("App PIN aur Admin PIN alag-alag hone chahiye.");
+        return;
+      }
+
+      const nextSalt = generateSaltHex();
+      const nextHash = await hashSecret(newPinInput, nextSalt);
+      const nextSecurity: SecurityConfig = isApp
+        ? {
+            ...sec,
+            appPinHash: nextHash,
+            appPinSalt: nextSalt,
+            updatedAt: new Date().toISOString(),
+          }
+        : {
+            ...sec,
+            adminPinHash: nextHash,
+            adminPinSalt: nextSalt,
+            updatedAt: new Date().toISOString(),
+          };
+
+      onUpdateSecurity(nextSecurity);
+      setOldPinInput("");
+      setNewPinInput("");
+      setConfirmPinInput("");
+      setPinModalType(null);
+      setStatusMessage({
+        type: "success",
+        text: isApp
+          ? "App PIN safaltapoorvak badal gaya!"
+          : "Admin PIN safaltapoorvak badal gaya!",
+      });
+    } finally {
+      setIsUpdatingPin(false);
+    }
+  };
 
   const handleExportJson = () => {
     const backupPayload = buildJsonBackupPayload(data);
@@ -81,7 +215,13 @@ export function SettingsTab({
     triggerFileDownload(json, filename, "application/json;charset=utf-8");
     setStatusMessage({
       type: "success",
-      text: `Backup download ho gaya (with Staff Summary): ${filename}`,
+      text: `Backup download ho gaya (with Staff Summary & PIN hashes): ${filename}`,
+    });
+  };
+
+  const handleImportButtonClick = () => {
+    onRequireAdmin("Backup import karne ke liye Admin PIN daalein", () => {
+      fileInputRef.current?.click();
     });
   };
 
@@ -96,12 +236,17 @@ export function SettingsTab({
       const text = await file.text();
       const parsed = JSON.parse(text);
       const cleanData = sanitizeHisaabData(parsed);
-      onImportData(cleanData);
+      // Preserve existing security if imported backup came from pre-PIN version
+      const mergedData: HisaabData = {
+        ...cleanData,
+        security: cleanData.security ?? data.security,
+      };
+      onImportData(mergedData);
       setStatusMessage({
         type: "success",
-        text: `Data restore ho gaya! (${cleanData.staff.length} staff, ${countAllAttendanceEntries(
-          cleanData
-        )} attendance entries, ${cleanData.expenses.length} kharche)`,
+        text: `Data restore ho gaya! (${mergedData.staff.length} staff, ${countAllAttendanceEntries(
+          mergedData
+        )} attendance entries, ${mergedData.expenses.length} kharche)`,
       });
     } catch {
       setStatusMessage({
@@ -125,11 +270,9 @@ export function SettingsTab({
   };
 
   const handleConfirmClearAll = () => {
-    onClearAll();
-    setConfirmClearOpen(false);
-    setStatusMessage({
-      type: "success",
-      text: "Saara data safai se delete ho gaya.",
+    onRequireAdmin("Saara data delete karne ke liye Admin PIN daalein", () => {
+      onClearAll();
+      setConfirmClearOpen(false);
     });
   };
 
@@ -138,6 +281,10 @@ export function SettingsTab({
     setCsvYear(next.year);
     setCsvMonthIndex(next.monthIndex);
   };
+
+  const visibleLogs = showAllLogs
+    ? data.changeLog
+    : data.changeLog.slice(0, 5);
 
   return (
     <div className="space-y-4">
@@ -155,6 +302,66 @@ export function SettingsTab({
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
           )}
           <span>{statusMessage.text}</span>
+        </div>
+      )}
+
+      {/* Security & PIN Section */}
+      {data.security && (
+        <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 className="flex items-center gap-2 text-base font-bold text-white">
+                <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                PIN Security ({data.security.ownerName})
+              </h3>
+              <p className="text-xs text-slate-400">
+                PINs salted hash ke roop mein offline save hote hain
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onLockAppNow}
+              className="flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-700"
+            >
+              <Lock className="h-3.5 w-3.5 text-emerald-400" />
+              Lock App
+            </button>
+          </div>
+
+          {isAdminUnlocked && (
+            <div className="flex items-center justify-between rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+              <span>
+                Admin Unlocked ({Math.floor(adminSecondsLeft / 60)}:
+                {String(adminSecondsLeft % 60).padStart(2, "0")})
+              </span>
+              <button
+                type="button"
+                onClick={onLockAdminNow}
+                className="font-bold text-amber-300 underline"
+              >
+                Lock Admin
+              </button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => openChangePinModal("app")}
+              className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-700 bg-slate-800 text-sm font-bold text-white transition active:scale-[0.98] hover:bg-slate-700"
+            >
+              <KeyRound className="h-4 w-4 text-emerald-400" />
+              App PIN Badlein
+            </button>
+            <button
+              type="button"
+              onClick={() => openChangePinModal("admin")}
+              className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-amber-500/35 bg-amber-500/10 text-sm font-bold text-amber-200 transition active:scale-[0.98] hover:bg-amber-500/20"
+            >
+              <KeyRound className="h-4 w-4 text-amber-400" />
+              Admin PIN Badlein
+            </button>
+          </div>
         </div>
       )}
 
@@ -181,6 +388,59 @@ export function SettingsTab({
             <p className="text-[11px] text-slate-400">Kharcha Entries</p>
           </div>
         </div>
+      </div>
+
+      {/* Back-Date Attendance Change Log */}
+      <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="flex items-center gap-2 text-base font-bold text-white">
+              <History className="h-4 w-4 text-sky-400" />
+              Back-Date Change Log
+            </h3>
+            <p className="text-xs text-slate-400">
+              Past date attendance edits ka record ({data.changeLog.length})
+            </p>
+          </div>
+          {data.changeLog.length > 5 && (
+            <button
+              type="button"
+              onClick={() => setShowAllLogs((prev) => !prev)}
+              className="text-xs font-bold text-emerald-400"
+            >
+              {showAllLogs ? "Kam dikhao" : "Sab dikhao"}
+            </button>
+          )}
+        </div>
+
+        {data.changeLog.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-slate-800 bg-slate-950/50 px-3 py-4 text-center text-xs text-slate-500">
+            Abhi tak koi back-date attendance change nahi hua hai.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {visibleLogs.map((entry) => (
+              <div
+                key={entry.id}
+                className="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2.5 text-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-white">
+                    {entry.staffName} • {entry.dateEdited}
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    {formatChangeLogTime(entry.changedAt)}
+                  </span>
+                </div>
+                <p className="mt-1 text-slate-300">
+                  <span className="text-slate-400">{entry.oldStatus}</span>{" "}
+                  <span className="text-emerald-400">→</span>{" "}
+                  <strong className="text-white">{entry.newStatus}</strong>
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Excel CSV Export */}
@@ -218,8 +478,8 @@ export function SettingsTab({
             JSON Backup & Restore
           </h3>
           <p className="text-xs text-slate-400">
-            Staff list, staff summary, attendance aur kharche ka poora backup
-            save ya restore karein
+            Staff summary, attendance, kharche aur salted PIN settings ka backup
+            save ya import karein
           </p>
         </div>
 
@@ -235,7 +495,7 @@ export function SettingsTab({
 
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
+            onClick={handleImportButtonClick}
             className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-700 bg-slate-800 text-sm font-bold text-white transition active:scale-[0.98] hover:bg-slate-700"
           >
             <Upload className="h-4 w-4 text-sky-400" />
@@ -283,7 +543,7 @@ export function SettingsTab({
               Saara Data Clear Karein
             </h3>
             <p className="text-xs text-slate-400">
-              Sab staff, attendance, kharche aur budget delete ho jayega
+              Sab staff, attendance, kharche, log aur PIN settings delete hongi
             </p>
           </div>
           {!confirmClearOpen && (
@@ -323,6 +583,114 @@ export function SettingsTab({
           </div>
         )}
       </div>
+
+      {/* Change PIN Modal */}
+      {pinModalType && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setPinModalType(null)}
+        >
+          <form
+            onSubmit={handlePinChangeSubmit}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-t-3xl border border-slate-800 bg-slate-900 p-5 pb-7 shadow-2xl sm:rounded-3xl"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-lg font-bold text-white">
+                {pinModalType === "app"
+                  ? "App PIN Badlein"
+                  : "Admin PIN Badlein"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPinModalType(null)}
+                aria-label="Band karein"
+                className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-800 text-slate-300"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-300">
+                  Purana {pinModalType === "app" ? "App PIN" : "Admin PIN"}
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={oldPinInput}
+                  onChange={(e) => {
+                    setOldPinInput(
+                      e.target.value.replace(/\D/g, "").slice(0, 4)
+                    );
+                    setPinModalError("");
+                  }}
+                  placeholder="••••"
+                  autoFocus
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-3 text-center text-lg font-extrabold tracking-[0.4em] text-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-300">
+                    Naya PIN (4 digits)
+                  </label>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={4}
+                    value={newPinInput}
+                    onChange={(e) => {
+                      setNewPinInput(
+                        e.target.value.replace(/\D/g, "").slice(0, 4)
+                      );
+                      setPinModalError("");
+                    }}
+                    placeholder="••••"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-center text-lg font-extrabold tracking-[0.4em] text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-300">
+                    Dobara Daalein
+                  </label>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    maxLength={4}
+                    value={confirmPinInput}
+                    onChange={(e) => {
+                      setConfirmPinInput(
+                        e.target.value.replace(/\D/g, "").slice(0, 4)
+                      );
+                      setPinModalError("");
+                    }}
+                    placeholder="••••"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-center text-lg font-extrabold tracking-[0.4em] text-white"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {pinModalError && (
+              <p className="mt-3 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-300">
+                {pinModalError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={isUpdatingPin}
+              className="mt-5 flex h-12 w-full items-center justify-center rounded-2xl bg-emerald-500 text-base font-extrabold text-slate-950 transition active:scale-95 disabled:opacity-50"
+            >
+              {isUpdatingPin ? "Update Ho Raha Hai..." : "PIN Update Karein"}
+            </button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

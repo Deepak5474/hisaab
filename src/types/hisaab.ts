@@ -56,12 +56,36 @@ export interface StaffMonthSummary {
   payableAmount: number | null;
 }
 
+export interface SecurityConfig {
+  ownerName: string;
+  appPinHash: string;
+  appPinSalt: string;
+  adminPinHash: string;
+  adminPinSalt: string;
+  recoveryCodeHash: string;
+  recoveryCodeSalt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AttendanceChangeLogEntry {
+  id: string;
+  dateEdited: string; // YYYY-MM-DD
+  staffId: string;
+  staffName: string;
+  oldStatus: string;
+  newStatus: string;
+  changedAt: string; // ISO timestamp
+}
+
 export interface HisaabData {
-  version: 2;
+  version: 3;
   staff: StaffMember[];
   staffAttendance: Record<string, Record<string, AttendanceRecord>>;
   expenses: ExpenseRecord[];
   monthlyBudget: number | null;
+  security: SecurityConfig | null;
+  changeLog: AttendanceChangeLogEntry[];
 }
 
 export type AppTab = "attendance" | "staff" | "kharcha" | "settings";

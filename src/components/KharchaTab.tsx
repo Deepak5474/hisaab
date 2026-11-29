@@ -42,6 +42,7 @@ interface KharchaTabProps {
   ) => void;
   onDeleteExpense: (id: string) => void;
   onSetBudget: (budget: number | null) => void;
+  onRequireAdmin: (reason: string, action: () => void) => void;
 }
 
 export function KharchaTab({
@@ -51,6 +52,7 @@ export function KharchaTab({
   onUpdateExpense,
   onDeleteExpense,
   onSetBudget,
+  onRequireAdmin,
 }: KharchaTabProps) {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
@@ -430,8 +432,13 @@ export function KharchaTab({
                             <button
                               type="button"
                               onClick={() => {
-                                onDeleteExpense(item.id);
-                                setConfirmDeleteId(null);
+                                onRequireAdmin(
+                                  "Ye kharcha delete karne ke liye Admin PIN daalein",
+                                  () => {
+                                    onDeleteExpense(item.id);
+                                    setConfirmDeleteId(null);
+                                  }
+                                );
                               }}
                               className="rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-bold text-white"
                             >
