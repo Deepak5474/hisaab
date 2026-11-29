@@ -18,13 +18,15 @@ import {
   shiftMonth,
   toMonthKey,
 } from "@/lib/format";
-import { ExpenseCategory, ExpenseRecord } from "@/types/hisaab";
+import { getExpenseCategoryLabel, getStrings } from "@/lib/i18n";
+import { AppLanguage, ExpenseCategory, ExpenseRecord } from "@/types/hisaab";
 import { CategoryPieChart, CategoryTotalItem } from "./CategoryPieChart";
 import { MonthNavigator } from "./MonthNavigator";
 
 interface KharchaTabProps {
   expenses: ExpenseRecord[];
   monthlyBudget: number | null;
+  language: AppLanguage;
   onAddExpense: (payload: {
     amount: number;
     category: ExpenseCategory;
@@ -48,12 +50,14 @@ interface KharchaTabProps {
 export function KharchaTab({
   expenses,
   monthlyBudget,
+  language,
   onAddExpense,
   onUpdateExpense,
   onDeleteExpense,
   onSetBudget,
   onRequireAdmin,
 }: KharchaTabProps) {
+  const t = getStrings(language);
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [monthIndex, setMonthIndex] = useState(now.getMonth());
@@ -237,7 +241,7 @@ export function KharchaTab({
         className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-emerald-500 px-4 py-4 text-base font-extrabold text-slate-950 shadow-lg shadow-emerald-950/50 transition active:scale-[0.98] hover:bg-emerald-400"
       >
         <Plus className="h-5 w-5 stroke-[3]" />
-        Naya Kharcha Add Karein
+        {t.addExpenseBtn}
       </button>
 
       {/* Month Navigator */}
@@ -255,7 +259,7 @@ export function KharchaTab({
         <div className="flex items-start justify-between gap-2">
           <div>
             <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
-              Is Mahine ka Total Kharcha
+              {t.monthTotalExpense}
             </p>
             <p className="mt-1 text-3xl font-extrabold tracking-tight text-white">
               {formatINR(monthTotal)}
@@ -267,7 +271,7 @@ export function KharchaTab({
             className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 transition active:scale-95 hover:bg-slate-700"
           >
             <Wallet className="h-3.5 w-3.5 text-emerald-400" />
-            {monthlyBudget !== null ? "Budget Edit" : "Budget Set Karein"}
+            {monthlyBudget !== null ? t.editBudget : t.setBudget}
           </button>
         </div>
 
@@ -275,7 +279,7 @@ export function KharchaTab({
           <div className="mt-4 space-y-2 border-t border-slate-800 pt-3">
             <div className="flex items-center justify-between text-xs">
               <span className="text-slate-400">
-                Mahine ka Budget:{" "}
+                {t.monthlyBudgetLabel}:{" "}
                 <strong className="text-slate-200">
                   {formatINR(monthlyBudget)}
                 </strong>
@@ -310,14 +314,13 @@ export function KharchaTab({
               <div className="flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2.5 text-xs text-rose-200">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
                 <span>
-                  <strong>Budget Cross Ho Gaya!</strong> Aapne limit se{" "}
-                  <strong>{formatINR(monthTotal - monthlyBudget)}</strong>{" "}
-                  zyada kharch kar diye hain.
+                  <strong>{t.budgetCrossed}</strong>{" "}
+                  <strong>{formatINR(monthTotal - monthlyBudget)}</strong>
                 </span>
               </div>
             ) : (
               <p className="text-xs text-slate-400">
-                Bacha hua budget:{" "}
+                {t.remainingBudget}:{" "}
                 <strong className="text-emerald-400">
                   {formatINR(monthlyBudget - monthTotal)}
                 </strong>
@@ -331,18 +334,19 @@ export function KharchaTab({
       <CategoryPieChart
         items={categoryBreakdown}
         totalAmount={monthTotal}
+        language={language}
       />
 
       {/* Entries Grouped by Date */}
       <div className="space-y-3">
         <h3 className="px-1 text-sm font-bold text-slate-200">
-          Saare Kharche ({monthExpenses.length})
+          {t.allExpensesCount(monthExpenses.length)}
         </h3>
 
         {groupedByDate.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 px-4 py-8 text-center">
             <p className="text-sm font-medium text-slate-300">
-              Abhi koi entry nahi hai
+              {t.noExpensesYet}
             </p>
             <p className="mt-1 text-xs text-slate-500">
               Upar &ldquo;Naya Kharcha Add Karein&rdquo; button dabayein.
@@ -379,7 +383,7 @@ export function KharchaTab({
                           </div>
                           <div className="min-w-0">
                             <p className="text-sm font-bold text-white">
-                              {meta.label}
+                              {getExpenseCategoryLabel(item.category, language)}
                             </p>
                             {item.note && (
                               <p className="truncate text-xs text-slate-400">

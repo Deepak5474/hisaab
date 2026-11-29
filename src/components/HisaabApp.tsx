@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  BellRing,
   CalendarDays,
   IndianRupee,
   Settings,
@@ -10,6 +11,7 @@ import {
 } from "lucide-react";
 import { ATTENDANCE_STATUS_MAP } from "@/lib/constants";
 import { getTodayKey } from "@/lib/format";
+import { getStrings } from "@/lib/i18n";
 import {
   clearHisaabData,
   DEFAULT_MAIN_STAFF_ID,
@@ -18,6 +20,7 @@ import {
   saveHisaabData,
 } from "@/lib/storage";
 import {
+  AppLanguage,
   AppTab,
   AttendanceChangeLogEntry,
   AttendanceStatus,
@@ -54,7 +57,6 @@ export function HisaabApp() {
   const [hydrated, setHydrated] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
 
-  // Lock & Admin session state
   const [isAppLocked, setIsAppLocked] = useState(true);
   const [adminUnlockedUntil, setAdminUnlockedUntil] = useState<number | null>(
     null
@@ -75,7 +77,6 @@ export function HisaabApp() {
         ? prev
         : loaded.staff[0]?.id ?? DEFAULT_MAIN_STAFF_ID
     );
-    // Lock on open whenever PIN security is configured
     setIsAppLocked(Boolean(loaded.security));
     setHydrated(true);
 
@@ -91,7 +92,6 @@ export function HisaabApp() {
     };
   }, []);
 
-  // Auto-lock app after 2 minutes in background
   useEffect(() => {
     if (!data.security) return;
 
@@ -132,7 +132,6 @@ export function HisaabApp() {
     };
   }, [data.security]);
 
-  // Admin 5-minute countdown timer
   useEffect(() => {
     if (!adminUnlockedUntil) {
       setAdminSecondsLeft(0);
@@ -272,6 +271,7 @@ export function HisaabApp() {
     name: string;
     mobile?: string;
     monthlySalary: number | null;
+    overtimeRate: number | null;
   }) => {
     const now = new Date().toISOString();
     const id = generateId("staff");
@@ -284,6 +284,7 @@ export function HisaabApp() {
           name: payload.name,
           mobile: payload.mobile,
           monthlySalary: payload.monthlySalary,
+          overtimeRate: payload.overtimeRate,
           createdAt: now,
           updatedAt: now,
         },
@@ -302,6 +303,7 @@ export function HisaabApp() {
       name: string;
       mobile?: string;
       monthlySalary: number | null;
+      overtimeRate: number | null;
     }
   ) => {
     updateData((prev) => ({
@@ -313,6 +315,7 @@ export function HisaabApp() {
               name: payload.name,
               mobile: payload.mobile,
               monthlySalary: payload.monthlySalary,
+              overtimeRate: payload.overtimeRate,
               updatedAt: new Date().toISOString(),
             }
           : member
@@ -335,8 +338,114 @@ export function HisaabApp() {
         ...prev,
         staff: nextStaff,
         staffAttendance: nextAttendance,
+        advances: prev.advances.filter((a) => a.staffId !== id),
+        overtimeEntries: prev.overtimeEntries.filter((o) => o.staffId !== id),
+        bonusEntries: prev.bonusEntries.filter((b) => b.staffId !== id),
       };
     });
+  };
+
+  const handleAddAdvance = (payload: {
+    staffId: string;
+    amount: number;
+    date: string;
+    note?: string;
+  }) => {
+    const now = new Date().toISOString();
+    updateData((prev) => ({
+      ...prev,
+      advances: [
+        {
+          id: generateId("adv"),
+          staffId: payload.staffId,
+          amount: payload.amount,
+          date: payload.date,
+          note: payload.note,
+          createdAt: now,
+          updatedAt: now,
+        },
+        ...prev.advances,
+      ],
+    }));
+  };
+
+  const handleDeleteAdvance = (id: string) => {
+    updateData((prev) => ({
+      ...prev,
+      advances: prev.advances.filter((a) => a.id !== id),
+    }));
+  };
+
+  const handleAddOvertime = (payload: {
+    staffId: string;
+    hours: number;
+    ratePerHour: number;
+    date: string;
+    note?: string;
+  }) => {
+    const now = new Date().toISOString();
+    const amount = Math.round(payload.hours * payload.ratePerHour * 100) / 100;
+    updateData((prev) => ({
+      ...prev,
+      // Save overtime rate per staff member
+      staff: prev.staff.map((m) =>
+        m.id === payload.staffId
+          ? { ...m, overtimeRate: payload.ratePerHour, updatedAt: now }
+          : m
+      ),
+      overtimeEntries: [
+        {
+          id: generateId("ot"),
+          staffId: payload.staffId,
+          hours: payload.hours,
+          ratePerHour: payload.ratePerHour,
+          amount,
+          date: payload.date,
+          note: payload.note,
+          createdAt: now,
+          updatedAt: now,
+        },
+        ...prev.overtimeEntries,
+      ],
+    }));
+  };
+
+  const handleDeleteOvertime = (id: string) => {
+    updateData((prev) => ({
+      ...prev,
+      overtimeEntries: prev.overtimeEntries.filter((o) => o.id !== id),
+    }));
+  };
+
+  const handleAddBonus = (payload: {
+    staffId: string;
+    amount: number;
+    date: string;
+    note?: string;
+  }) => {
+    const now = new Date().toISOString();
+    updateData((prev) => ({
+      ...prev,
+      bonusEntries: [
+        {
+          id: generateId("bon"),
+          staffId: payload.staffId,
+          amount: payload.amount,
+          date: payload.date,
+          note: payload.note,
+          createdAt: now,
+          updatedAt: now,
+        },
+        ...prev.bonusEntries,
+      ],
+    }));
+  };
+
+  const handleDeleteBonus = (id: string) => {
+    updateData((prev) => ({
+      ...prev,
+      bonusEntries: prev.bonusEntries.filter((b) => b.id !== id),
+    }));
   };
 
   const handleAddExpense = (payload: {
@@ -422,6 +531,29 @@ export function HisaabApp() {
     }));
   };
 
+  const handleSetLanguage = (language: AppLanguage) => {
+    updateData((prev) => ({
+      ...prev,
+      language,
+    }));
+  };
+
+  const handleSetReminderTime = (reminderTime: string) => {
+    updateData((prev) => ({
+      ...prev,
+      reminderTime,
+    }));
+  };
+
+  const todayKey = getTodayKey();
+  const unmarkedTodayCount = useMemo(() => {
+    return data.staff.filter(
+      (member) => !data.staffAttendance[member.id]?.[todayKey]
+    ).length;
+  }, [data.staff, data.staffAttendance, todayKey]);
+
+  const t = getStrings(data.language);
+
   if (!hydrated) {
     return (
       <div className="min-h-dvh bg-slate-950 px-4 py-8">
@@ -434,11 +566,13 @@ export function HisaabApp() {
     );
   }
 
-  // 1. First-time PIN setup (preserves all existing staff/attendance/kharcha)
   if (!data.security) {
     const hasExistingData =
       data.expenses.length > 0 ||
       data.staff.length > 1 ||
+      data.advances.length > 0 ||
+      data.overtimeEntries.length > 0 ||
+      data.bonusEntries.length > 0 ||
       Object.values(data.staffAttendance).some(
         (m) => Object.keys(m).length > 0
       );
@@ -454,7 +588,6 @@ export function HisaabApp() {
     );
   }
 
-  // 2. App lock screen
   if (isAppLocked) {
     return (
       <PinLockScreen
@@ -470,20 +603,20 @@ export function HisaabApp() {
 
   const tabMeta: Record<AppTab, { title: string; subtitle: string }> = {
     attendance: {
-      title: "Hisaab",
-      subtitle: "Staff Attendance, Haziri & Salary",
+      title: t.tabAttendanceTitle,
+      subtitle: t.tabAttendanceSubtitle,
     },
     staff: {
-      title: "Staff",
-      subtitle: "Team Members & Monthly Salary",
+      title: t.tabStaffTitle,
+      subtitle: t.tabStaffSubtitle,
     },
     kharcha: {
-      title: "Kharcha",
-      subtitle: "Mahine ka Kharcha & Budget",
+      title: t.tabKharchaTitle,
+      subtitle: t.tabKharchaSubtitle,
     },
     settings: {
-      title: "Settings",
-      subtitle: "PIN Security, Backup & CSV",
+      title: t.tabSettingsTitle,
+      subtitle: t.tabSettingsSubtitle,
     },
   };
 
@@ -510,11 +643,11 @@ export function HisaabApp() {
             {isOffline ? (
               <span className="flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-300">
                 <WifiOff className="h-3 w-3" />
-                Offline
+                {t.offlineBadge}
               </span>
             ) : (
               <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
-                Local Saved
+                {t.localSavedBadge}
               </span>
             )}
           </div>
@@ -522,6 +655,29 @@ export function HisaabApp() {
 
         {/* Scrollable Content */}
         <main className="flex-1 px-4 pb-24 pt-4">
+          {/* Daily Reminder In-App Banner if today's attendance isn't marked for all staff */}
+          {unmarkedTodayCount > 0 &&
+            !(activeTab === "attendance" && attendanceSubView === "haziri") && (
+              <div className="mb-4 flex items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <BellRing className="h-4 w-4 shrink-0 text-amber-300" />
+                  <p className="truncate text-xs font-bold text-amber-100">
+                    {t.reminderBannerPending(unmarkedTodayCount)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("attendance");
+                    setAttendanceSubView("haziri");
+                  }}
+                  className="shrink-0 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-slate-950 transition active:scale-95"
+                >
+                  {t.reminderBannerAction}
+                </button>
+              </div>
+            )}
+
           {activeTab === "attendance" && (
             <AttendanceTab
               data={data}
@@ -540,7 +696,13 @@ export function HisaabApp() {
 
           {activeTab === "staff" && (
             <StaffTab
+              ownerName={data.security.ownerName}
               staff={data.staff}
+              staffAttendance={data.staffAttendance}
+              advances={data.advances}
+              overtimeEntries={data.overtimeEntries}
+              bonusEntries={data.bonusEntries}
+              language={data.language}
               onAddStaff={handleAddStaff}
               onUpdateStaff={handleUpdateStaff}
               onDeleteStaff={handleDeleteStaff}
@@ -549,6 +711,12 @@ export function HisaabApp() {
                 setAttendanceSubView("calendar");
                 setActiveTab("attendance");
               }}
+              onAddAdvance={handleAddAdvance}
+              onDeleteAdvance={handleDeleteAdvance}
+              onAddOvertime={handleAddOvertime}
+              onDeleteOvertime={handleDeleteOvertime}
+              onAddBonus={handleAddBonus}
+              onDeleteBonus={handleDeleteBonus}
               onRequireAdmin={handleRequireAdmin}
             />
           )}
@@ -557,6 +725,7 @@ export function HisaabApp() {
             <KharchaTab
               expenses={data.expenses}
               monthlyBudget={data.monthlyBudget}
+              language={data.language}
               onAddExpense={handleAddExpense}
               onUpdateExpense={handleUpdateExpense}
               onDeleteExpense={handleDeleteExpense}
@@ -571,6 +740,8 @@ export function HisaabApp() {
               onImportData={handleImportData}
               onClearAll={handleClearAll}
               onUpdateSecurity={handleUpdateSecurity}
+              onSetLanguage={handleSetLanguage}
+              onSetReminderTime={handleSetReminderTime}
               onRequireAdmin={handleRequireAdmin}
               isAdminUnlocked={isAdminUnlocked}
               adminSecondsLeft={adminSecondsLeft}
@@ -599,7 +770,7 @@ export function HisaabApp() {
               }`}
             >
               <CalendarDays className="h-5 w-5" />
-              <span className="text-[11px] font-bold">Attendance</span>
+              <span className="text-[11px] font-bold">{t.navAttendance}</span>
             </button>
 
             <button
@@ -612,7 +783,7 @@ export function HisaabApp() {
               }`}
             >
               <Users className="h-5 w-5" />
-              <span className="text-[11px] font-bold">Staff</span>
+              <span className="text-[11px] font-bold">{t.navStaff}</span>
             </button>
 
             <button
@@ -625,7 +796,7 @@ export function HisaabApp() {
               }`}
             >
               <IndianRupee className="h-5 w-5" />
-              <span className="text-[11px] font-bold">Kharcha</span>
+              <span className="text-[11px] font-bold">{t.navKharcha}</span>
             </button>
 
             <button
@@ -638,13 +809,12 @@ export function HisaabApp() {
               }`}
             >
               <Settings className="h-5 w-5" />
-              <span className="text-[11px] font-bold">Settings</span>
+              <span className="text-[11px] font-bold">{t.navSettings}</span>
             </button>
           </div>
         </nav>
       </div>
 
-      {/* Admin PIN Prompt Modal */}
       {pendingAdminAction && data.security && (
         <AdminPinModal
           reason={pendingAdminAction.reason}

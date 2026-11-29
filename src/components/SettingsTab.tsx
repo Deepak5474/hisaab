@@ -3,11 +3,13 @@
 import { useRef, useState } from "react";
 import {
   AlertTriangle,
+  BellRing,
   CheckCircle2,
   Download,
   FileSpreadsheet,
   History,
   KeyRound,
+  Languages,
   Lock,
   ShieldCheck,
   Smartphone,
@@ -22,12 +24,14 @@ import {
   shiftMonth,
   toMonthKey,
 } from "@/lib/format";
+import { getStrings } from "@/lib/i18n";
+import { buildDailyReminderIcs } from "@/lib/reminder";
 import {
   buildJsonBackupPayload,
   buildMonthCsv,
   sanitizeHisaabData,
 } from "@/lib/storage";
-import { HisaabData, SecurityConfig } from "@/types/hisaab";
+import { AppLanguage, HisaabData, SecurityConfig } from "@/types/hisaab";
 import { MonthNavigator } from "./MonthNavigator";
 
 interface SettingsTabProps {
@@ -35,6 +39,8 @@ interface SettingsTabProps {
   onImportData: (nextData: HisaabData) => void;
   onClearAll: () => void;
   onUpdateSecurity: (nextSecurity: SecurityConfig) => void;
+  onSetLanguage: (language: AppLanguage) => void;
+  onSetReminderTime: (time: string) => void;
   onRequireAdmin: (reason: string, action: () => void) => void;
   isAdminUnlocked: boolean;
   adminSecondsLeft: number;
@@ -83,12 +89,15 @@ export function SettingsTab({
   onImportData,
   onClearAll,
   onUpdateSecurity,
+  onSetLanguage,
+  onSetReminderTime,
   onRequireAdmin,
   isAdminUnlocked,
   adminSecondsLeft,
   onLockAdminNow,
   onLockAppNow,
 }: SettingsTabProps) {
+  const t = getStrings(data.language);
   const now = new Date();
   const [csvYear, setCsvYear] = useState(now.getFullYear());
   const [csvMonthIndex, setCsvMonthIndex] = useState(now.getMonth());
@@ -108,9 +117,7 @@ export function SettingsTab({
   const [pinModalError, setPinModalError] = useState("");
   const [isUpdatingPin, setIsUpdatingPin] = useState(false);
 
-  // Toggle full change log
   const [showAllLogs, setShowAllLogs] = useState(false);
-
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const staffCount = data.staff.length;
@@ -165,7 +172,6 @@ export function SettingsTab({
         return;
       }
 
-      // Ensure App PIN and Admin PIN remain distinct
       const matchesOther = await verifySecret(
         newPinInput,
         isApp ? sec.adminPinHash : sec.appPinHash,
@@ -208,6 +214,22 @@ export function SettingsTab({
     }
   };
 
+  const handleDownloadIcs = () => {
+    const ics = buildDailyReminderIcs(data.reminderTime, data.language);
+    triggerFileDownload(
+      ics,
+      "hisaab-daily-haziri-reminder.ics",
+      "text/calendar;charset=utf-8"
+    );
+    setStatusMessage({
+      type: "success",
+      text:
+        data.language === "hindi"
+          ? "कैलेंडर रिमाइंडर (.ics) डाउनलोड हो गया — इसे फ़ोन कैलेंडर में खोलें।"
+          : "Calendar reminder (.ics) download ho gaya — phone calendar mein open karke save karein.",
+    });
+  };
+
   const handleExportJson = () => {
     const backupPayload = buildJsonBackupPayload(data);
     const json = JSON.stringify(backupPayload, null, 2);
@@ -215,7 +237,7 @@ export function SettingsTab({
     triggerFileDownload(json, filename, "application/json;charset=utf-8");
     setStatusMessage({
       type: "success",
-      text: `Backup download ho gaya (with Staff Summary & PIN hashes): ${filename}`,
+      text: `Backup download ho gaya: ${filename}`,
     });
   };
 
@@ -236,7 +258,6 @@ export function SettingsTab({
       const text = await file.text();
       const parsed = JSON.parse(text);
       const cleanData = sanitizeHisaabData(parsed);
-      // Preserve existing security if imported backup came from pre-PIN version
       const mergedData: HisaabData = {
         ...cleanData,
         security: cleanData.security ?? data.security,
@@ -265,7 +286,7 @@ export function SettingsTab({
       text: `${getMonthLabel(
         csvYear,
         csvMonthIndex
-      )} ki Excel CSV (with Staff Summary) download ho gayi!`,
+      )} ki Excel CSV download ho gayi!`,
     });
   };
 
@@ -305,6 +326,80 @@ export function SettingsTab({
         </div>
       )}
 
+      {/* Language Selector: Hinglish & Hindi */}
+      <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
+        <div>
+          <h3 className="flex items-center gap-2 text-base font-bold text-white">
+            <Languages className="h-4 w-4 text-emerald-400" />
+            {t.languageTitle}
+          </h3>
+          <p className="text-xs text-slate-400">{t.languageDesc}</p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => onSetLanguage("hinglish")}
+            className={`flex h-12 items-center justify-center rounded-2xl border text-sm font-extrabold transition active:scale-95 ${
+              data.language === "hinglish"
+                ? "border-emerald-400 bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40"
+                : "border-slate-700 bg-slate-800 text-slate-300"
+            }`}
+          >
+            Hinglish
+          </button>
+          <button
+            type="button"
+            onClick={() => onSetLanguage("hindi")}
+            className={`flex h-12 items-center justify-center rounded-2xl border text-sm font-extrabold transition active:scale-95 ${
+              data.language === "hindi"
+                ? "border-emerald-400 bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40"
+                : "border-slate-700 bg-slate-800 text-slate-300"
+            }`}
+          >
+            हिन्दी (Hindi)
+          </button>
+        </div>
+      </div>
+
+      {/* Daily Attendance Reminder (.ics) */}
+      <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
+        <div>
+          <h3 className="flex items-center gap-2 text-base font-bold text-white">
+            <BellRing className="h-4 w-4 text-amber-400" />
+            {t.dailyReminderTitle}
+          </h3>
+          <p className="text-xs text-slate-400">{t.dailyReminderDesc}</p>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 px-3.5 py-2.5">
+          <label
+            htmlFor="reminder-time"
+            className="text-xs font-semibold text-slate-300"
+          >
+            {t.reminderTimeLabel}
+          </label>
+          <input
+            id="reminder-time"
+            type="time"
+            value={data.reminderTime}
+            onChange={(e) => {
+              if (e.target.value) onSetReminderTime(e.target.value);
+            }}
+            className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm font-bold text-white focus:border-emerald-500 focus:outline-none"
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={handleDownloadIcs}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/15 text-sm font-extrabold text-amber-200 transition active:scale-[0.98] hover:bg-amber-500/25"
+        >
+          <BellRing className="h-4 w-4 text-amber-400" />
+          {t.downloadIcsBtn}
+        </button>
+      </div>
+
       {/* Security & PIN Section */}
       {data.security && (
         <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
@@ -312,11 +407,9 @@ export function SettingsTab({
             <div>
               <h3 className="flex items-center gap-2 text-base font-bold text-white">
                 <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                PIN Security ({data.security.ownerName})
+                {t.pinSecurityTitle} ({data.security.ownerName})
               </h3>
-              <p className="text-xs text-slate-400">
-                PINs salted hash ke roop mein offline save hote hain
-              </p>
+              <p className="text-xs text-slate-400">{t.pinSecurityDesc}</p>
             </div>
             <button
               type="button"
@@ -324,7 +417,7 @@ export function SettingsTab({
               className="flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-700"
             >
               <Lock className="h-3.5 w-3.5 text-emerald-400" />
-              Lock App
+              {t.lockAppBtn}
             </button>
           </div>
 
@@ -351,7 +444,7 @@ export function SettingsTab({
               className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-700 bg-slate-800 text-sm font-bold text-white transition active:scale-[0.98] hover:bg-slate-700"
             >
               <KeyRound className="h-4 w-4 text-emerald-400" />
-              App PIN Badlein
+              {t.changeAppPinBtn}
             </button>
             <button
               type="button"
@@ -359,7 +452,7 @@ export function SettingsTab({
               className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-amber-500/35 bg-amber-500/10 text-sm font-bold text-amber-200 transition active:scale-[0.98] hover:bg-amber-500/20"
             >
               <KeyRound className="h-4 w-4 text-amber-400" />
-              Admin PIN Badlein
+              {t.changeAdminPinBtn}
             </button>
           </div>
         </div>
@@ -368,24 +461,24 @@ export function SettingsTab({
       {/* Current Storage Summary */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
         <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
-          Phone Storage Summary
+          {t.storageSummaryTitle}
         </p>
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
           <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-2.5">
             <p className="text-lg font-extrabold text-emerald-400">
               {staffCount}
             </p>
-            <p className="text-[11px] text-slate-400">Staff Members</p>
+            <p className="text-[11px] text-slate-400">{t.navStaff}</p>
           </div>
           <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-2.5">
             <p className="text-lg font-extrabold text-white">
               {attendanceCount}
             </p>
-            <p className="text-[11px] text-slate-400">Attendance</p>
+            <p className="text-[11px] text-slate-400">{t.navAttendance}</p>
           </div>
           <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-2.5">
             <p className="text-lg font-extrabold text-white">{expenseCount}</p>
-            <p className="text-[11px] text-slate-400">Kharcha Entries</p>
+            <p className="text-[11px] text-slate-400">{t.navKharcha}</p>
           </div>
         </div>
       </div>
@@ -396,10 +489,10 @@ export function SettingsTab({
           <div>
             <h3 className="flex items-center gap-2 text-base font-bold text-white">
               <History className="h-4 w-4 text-sky-400" />
-              Back-Date Change Log
+              {t.changeLogTitle}
             </h3>
             <p className="text-xs text-slate-400">
-              Past date attendance edits ka record ({data.changeLog.length})
+              ({data.changeLog.length})
             </p>
           </div>
           {data.changeLog.length > 5 && (
@@ -447,11 +540,9 @@ export function SettingsTab({
       <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
         <div>
           <h3 className="text-base font-bold text-white">
-            Excel CSV Export (Month-wise)
+            {t.csvExportTitle}
           </h3>
-          <p className="text-xs text-slate-400">
-            Staff salary summary, attendance aur kharche ki Excel file banayein
-          </p>
+          <p className="text-xs text-slate-400">{t.csvExportDesc}</p>
         </div>
 
         <MonthNavigator
@@ -467,7 +558,7 @@ export function SettingsTab({
           className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-sm font-extrabold text-slate-950 transition active:scale-[0.98] hover:bg-emerald-400"
         >
           <FileSpreadsheet className="h-5 w-5" />
-          {getMonthLabel(csvYear, csvMonthIndex)} CSV Download Karein
+          {getMonthLabel(csvYear, csvMonthIndex)} CSV Download
         </button>
       </div>
 
@@ -475,12 +566,9 @@ export function SettingsTab({
       <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
         <div>
           <h3 className="text-base font-bold text-white">
-            JSON Backup & Restore
+            {t.jsonBackupTitle}
           </h3>
-          <p className="text-xs text-slate-400">
-            Staff summary, attendance, kharche aur salted PIN settings ka backup
-            save ya import karein
-          </p>
+          <p className="text-xs text-slate-400">{t.jsonBackupDesc}</p>
         </div>
 
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -540,10 +628,11 @@ export function SettingsTab({
         <div className="flex items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-bold text-rose-300">
-              Saara Data Clear Karein
+              {t.clearAllTitle}
             </h3>
             <p className="text-xs text-slate-400">
-              Sab staff, attendance, kharche, log aur PIN settings delete hongi
+              Sab staff, attendance, advance, kharche, log aur PIN settings
+              delete hongi
             </p>
           </div>
           {!confirmClearOpen && (
@@ -553,7 +642,7 @@ export function SettingsTab({
               className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 text-xs font-bold text-rose-300 transition active:scale-95 hover:bg-rose-500/25"
             >
               <Trash2 className="h-4 w-4" />
-              Clear All
+              {t.clearAllBtn}
             </button>
           )}
         </div>
@@ -598,8 +687,8 @@ export function SettingsTab({
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-lg font-bold text-white">
                 {pinModalType === "app"
-                  ? "App PIN Badlein"
-                  : "Admin PIN Badlein"}
+                  ? t.changeAppPinBtn
+                  : t.changeAdminPinBtn}
               </h3>
               <button
                 type="button"

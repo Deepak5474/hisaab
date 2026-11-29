@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   CalendarDays,
+  ChevronRight,
   IndianRupee,
   Pencil,
   Phone,
@@ -13,14 +14,30 @@ import {
   X,
 } from "lucide-react";
 import { formatINR } from "@/lib/format";
-import { StaffMember } from "@/types/hisaab";
+import { getStrings } from "@/lib/i18n";
+import {
+  AdvanceRecord,
+  AppLanguage,
+  AttendanceRecord,
+  BonusRecord,
+  OvertimeRecord,
+  StaffMember,
+} from "@/types/hisaab";
+import { StaffDetailView } from "./StaffDetailView";
 
 interface StaffTabProps {
+  ownerName: string;
   staff: StaffMember[];
+  staffAttendance: Record<string, Record<string, AttendanceRecord>>;
+  advances: AdvanceRecord[];
+  overtimeEntries: OvertimeRecord[];
+  bonusEntries: BonusRecord[];
+  language: AppLanguage;
   onAddStaff: (payload: {
     name: string;
     mobile?: string;
     monthlySalary: number | null;
+    overtimeRate: number | null;
   }) => void;
   onUpdateStaff: (
     id: string,
@@ -28,28 +45,94 @@ interface StaffTabProps {
       name: string;
       mobile?: string;
       monthlySalary: number | null;
+      overtimeRate: number | null;
     }
   ) => void;
   onDeleteStaff: (id: string) => void;
   onViewStaffCalendar: (id: string) => void;
+  onAddAdvance: (payload: {
+    staffId: string;
+    amount: number;
+    date: string;
+    note?: string;
+  }) => void;
+  onDeleteAdvance: (id: string) => void;
+  onAddOvertime: (payload: {
+    staffId: string;
+    hours: number;
+    ratePerHour: number;
+    date: string;
+    note?: string;
+  }) => void;
+  onDeleteOvertime: (id: string) => void;
+  onAddBonus: (payload: {
+    staffId: string;
+    amount: number;
+    date: string;
+    note?: string;
+  }) => void;
+  onDeleteBonus: (id: string) => void;
   onRequireAdmin: (reason: string, action: () => void) => void;
 }
 
 export function StaffTab({
+  ownerName,
   staff,
+  staffAttendance,
+  advances,
+  overtimeEntries,
+  bonusEntries,
+  language,
   onAddStaff,
   onUpdateStaff,
   onDeleteStaff,
   onViewStaffCalendar,
+  onAddAdvance,
+  onDeleteAdvance,
+  onAddOvertime,
+  onDeleteOvertime,
+  onAddBonus,
+  onDeleteBonus,
   onRequireAdmin,
 }: StaffTabProps) {
+  const t = getStrings(language);
+  const [detailStaffId, setDetailStaffId] = useState<string | null>(null);
+
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [nameInput, setNameInput] = useState("");
   const [mobileInput, setMobileInput] = useState("");
   const [salaryInput, setSalaryInput] = useState("");
+  const [otRateInput, setOtRateInput] = useState("");
   const [formError, setFormError] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const detailMember = detailStaffId
+    ? staff.find((s) => s.id === detailStaffId) ?? null
+    : null;
+
+  if (detailMember) {
+    return (
+      <StaffDetailView
+        ownerName={ownerName}
+        member={detailMember}
+        attendanceRecords={staffAttendance[detailMember.id]}
+        advances={advances}
+        overtimeEntries={overtimeEntries}
+        bonusEntries={bonusEntries}
+        language={language}
+        onBack={() => setDetailStaffId(null)}
+        onViewCalendar={() => onViewStaffCalendar(detailMember.id)}
+        onAddAdvance={onAddAdvance}
+        onDeleteAdvance={onDeleteAdvance}
+        onAddOvertime={onAddOvertime}
+        onDeleteOvertime={onDeleteOvertime}
+        onAddBonus={onAddBonus}
+        onDeleteBonus={onDeleteBonus}
+        onRequireAdmin={onRequireAdmin}
+      />
+    );
+  }
 
   const totalMonthlyPayroll = staff.reduce(
     (sum, member) => sum + (member.monthlySalary ?? 0),
@@ -61,6 +144,7 @@ export function StaffTab({
     setNameInput("");
     setMobileInput("");
     setSalaryInput("");
+    setOtRateInput("");
     setFormError("");
     setIsFormOpen(true);
   };
@@ -72,6 +156,11 @@ export function StaffTab({
     setSalaryInput(
       member.monthlySalary !== null && member.monthlySalary !== undefined
         ? String(member.monthlySalary)
+        : ""
+    );
+    setOtRateInput(
+      member.overtimeRate !== null && member.overtimeRate !== undefined
+        ? String(member.overtimeRate)
         : ""
     );
     setFormError("");
@@ -87,9 +176,8 @@ export function StaffTab({
     }
 
     let parsedSalary: number | null = null;
-    const trimmedSalary = salaryInput.trim();
-    if (trimmedSalary) {
-      const val = Number(trimmedSalary);
+    if (salaryInput.trim()) {
+      const val = Number(salaryInput.trim());
       if (!Number.isFinite(val) || val <= 0) {
         setFormError("Sahi monthly salary daalein (ya khali chhodein).");
         return;
@@ -97,10 +185,21 @@ export function StaffTab({
       parsedSalary = Math.round(val * 100) / 100;
     }
 
+    let parsedOtRate: number | null = null;
+    if (otRateInput.trim()) {
+      const val = Number(otRateInput.trim());
+      if (!Number.isFinite(val) || val <= 0) {
+        setFormError("Sahi OT rate daalein (ya khali chhodein).");
+        return;
+      }
+      parsedOtRate = Math.round(val * 100) / 100;
+    }
+
     const payload = {
       name: trimmedName,
       mobile: mobileInput.trim() || undefined,
       monthlySalary: parsedSalary,
+      overtimeRate: parsedOtRate,
     };
 
     if (editingId) {
@@ -113,22 +212,20 @@ export function StaffTab({
 
   return (
     <div className="space-y-4">
-      {/* Add Staff CTA */}
       <button
         type="button"
         onClick={openAddForm}
         className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-emerald-500 px-4 py-4 text-base font-extrabold text-slate-950 shadow-lg shadow-emerald-950/50 transition active:scale-[0.98] hover:bg-emerald-400"
       >
         <UserPlus className="h-5 w-5 stroke-[2.5]" />
-        Naya Staff Add Karein
+        {t.addStaffBtn}
       </button>
 
-      {/* Staff Overview Card */}
       <div className="grid grid-cols-2 gap-2.5">
         <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5">
           <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
             <Users className="h-4 w-4 text-emerald-400" />
-            Total Staff
+            {t.totalStaffLabel}
           </div>
           <p className="mt-1 text-2xl font-extrabold text-white">
             {staff.length}
@@ -138,7 +235,7 @@ export function StaffTab({
         <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5">
           <div className="flex items-center gap-2 text-xs font-medium text-slate-400">
             <IndianRupee className="h-4 w-4 text-emerald-400" />
-            Monthly Salary Base
+            {t.monthlyPayrollBase}
           </div>
           <p className="mt-1 truncate text-xl font-extrabold text-emerald-400">
             {totalMonthlyPayroll > 0 ? formatINR(totalMonthlyPayroll) : "—"}
@@ -146,10 +243,9 @@ export function StaffTab({
         </div>
       </div>
 
-      {/* Staff List */}
       <div className="space-y-2.5">
         <h2 className="px-1 text-sm font-bold text-slate-200">
-          Sabhi Staff ({staff.length})
+          {t.allStaffCount(staff.length)}
         </h2>
 
         {staff.map((member) => {
@@ -162,7 +258,11 @@ export function StaffTab({
               className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4"
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setDetailStaffId(member.id)}
+                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                >
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-base font-extrabold text-emerald-300 ring-1 ring-emerald-500/30">
                     {member.name.charAt(0).toUpperCase()}
                   </div>
@@ -185,18 +285,18 @@ export function StaffTab({
                         }
                       >
                         {member.monthlySalary
-                          ? `${formatINR(member.monthlySalary)} / month`
-                          : "Salary set nahi"}
+                          ? `${formatINR(member.monthlySalary)} / ${t.perMonth}`
+                          : t.noSalarySet}
                       </span>
                     </div>
                   </div>
-                </div>
+                </button>
 
                 <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => openEditForm(member)}
-                    aria-label={`${member.name} edit karein`}
+                    aria-label={`${member.name} edit`}
                     className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-800 text-slate-300 transition active:scale-95 hover:bg-slate-700"
                   >
                     <Pencil className="h-4 w-4" />
@@ -209,12 +309,7 @@ export function StaffTab({
                         isConfirmingDelete ? null : member.id
                       )
                     }
-                    aria-label={`${member.name} delete karein`}
-                    title={
-                      canDelete
-                        ? "Staff delete karein"
-                        : "Kam se kam 1 staff hona zaroori hai"
-                    }
+                    aria-label={`${member.name} delete`}
                     className={`flex h-10 w-10 items-center justify-center rounded-xl border transition ${
                       canDelete
                         ? "border-rose-500/30 bg-rose-500/10 text-rose-400 active:scale-95 hover:bg-rose-500/20"
@@ -229,17 +324,21 @@ export function StaffTab({
               <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-800/80 pt-2.5">
                 <button
                   type="button"
-                  onClick={() => onViewStaffCalendar(member.id)}
-                  className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 hover:text-emerald-300"
+                  onClick={() => setDetailStaffId(member.id)}
+                  className="flex items-center gap-1 text-xs font-bold text-emerald-400 hover:text-emerald-300"
                 >
-                  <CalendarDays className="h-3.5 w-3.5" />
-                  Attendance Calendar Dekhein
+                  <span>{t.openStaffPage}</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
                 </button>
-                {!canDelete && (
-                  <span className="text-[11px] text-slate-500">
-                    Last member (Edit kar sakte hain)
-                  </span>
-                )}
+
+                <button
+                  type="button"
+                  onClick={() => onViewStaffCalendar(member.id)}
+                  className="flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white"
+                >
+                  <CalendarDays className="h-3.5 w-3.5 text-slate-400" />
+                  {t.viewCalendar}
+                </button>
               </div>
 
               {isConfirmingDelete && (
@@ -292,12 +391,11 @@ export function StaffTab({
           >
             <div className="mb-4 flex items-center justify-between">
               <h3 className="text-lg font-bold text-white">
-                {editingId ? "Staff Edit Karein" : "Naya Staff Add Karein"}
+                {editingId ? "Staff Edit Karein" : t.addStaffBtn}
               </h3>
               <button
                 type="button"
                 onClick={() => setIsFormOpen(false)}
-                aria-label="Band karein"
                 className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-800 text-slate-300"
               >
                 <X className="h-5 w-5" />
@@ -306,14 +404,10 @@ export function StaffTab({
 
             <div className="space-y-3.5">
               <div>
-                <label
-                  htmlFor="staff-name"
-                  className="mb-1.5 block text-xs font-semibold text-slate-300"
-                >
+                <label className="mb-1.5 block text-xs font-semibold text-slate-300">
                   Naam (Name) *
                 </label>
                 <input
-                  id="staff-name"
                   type="text"
                   value={nameInput}
                   onChange={(e) => {
@@ -328,14 +422,10 @@ export function StaffTab({
               </div>
 
               <div>
-                <label
-                  htmlFor="staff-mobile"
-                  className="mb-1.5 block text-xs font-semibold text-slate-300"
-                >
+                <label className="mb-1.5 block text-xs font-semibold text-slate-300">
                   Mobile Number (Optional)
                 </label>
                 <input
-                  id="staff-mobile"
                   type="tel"
                   inputMode="tel"
                   value={mobileInput}
@@ -346,17 +436,12 @@ export function StaffTab({
                 />
               </div>
 
-              <div>
-                <label
-                  htmlFor="staff-salary"
-                  className="mb-1.5 block text-xs font-semibold text-slate-300"
-                >
-                  Monthly Salary in ₹ (Optional)
-                </label>
-                <div className="relative">
-                  <IndianRupee className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-400" />
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-300">
+                    Monthly Salary ₹ (Optional)
+                  </label>
                   <input
-                    id="staff-salary"
                     type="number"
                     inputMode="decimal"
                     min="0"
@@ -366,8 +451,26 @@ export function StaffTab({
                       setSalaryInput(e.target.value);
                       setFormError("");
                     }}
-                    placeholder="Jaise: 15000"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 py-3 pl-9 pr-3.5 text-base font-bold text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+                    placeholder="15000"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-base font-bold text-white"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-300">
+                    {t.otRateLabel}
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="1"
+                    value={otRateInput}
+                    onChange={(e) => {
+                      setOtRateInput(e.target.value);
+                      setFormError("");
+                    }}
+                    placeholder="100"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-base font-bold text-white"
                   />
                 </div>
               </div>
@@ -384,7 +487,7 @@ export function StaffTab({
               className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-base font-extrabold text-slate-950 shadow-lg shadow-emerald-950/50 transition active:scale-95 hover:bg-emerald-400"
             >
               <Plus className="h-5 w-5 stroke-[2.5]" />
-              {editingId ? "Staff Update Karein" : "Staff Save Karein"}
+              {t.saveBtn}
             </button>
           </form>
         </div>

@@ -1,6 +1,9 @@
 import {
+  AdvanceRecord,
   AttendanceRecord,
+  BonusRecord,
   HisaabData,
+  OvertimeRecord,
   StaffMember,
   StaffMonthSummary,
 } from "@/types/hisaab";
@@ -15,10 +18,17 @@ export function getDaysInMonthFromKey(monthKey: string): number {
   return new Date(y, m, 0).getDate();
 }
 
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
 export function computeStaffMonthSummary(
   member: StaffMember,
   recordsMap: Record<string, AttendanceRecord> | undefined,
-  monthKey: string
+  monthKey: string,
+  advances: AdvanceRecord[] = [],
+  overtimeEntries: OvertimeRecord[] = [],
+  bonusEntries: BonusRecord[] = []
 ): StaffMonthSummary {
   const daysInMonth = getDaysInMonthFromKey(monthKey);
   let present = 0;
@@ -44,17 +54,57 @@ export function computeStaffMonthSummary(
     typeof member.monthlySalary === "number" && member.monthlySalary > 0
       ? member.monthlySalary
       : null;
-
-  const payableAmount =
-    salary !== null
-      ? Math.round(((salary / daysInMonth) * workingDays) * 100) / 100
+  const overtimeRate =
+    typeof member.overtimeRate === "number" && member.overtimeRate > 0
+      ? member.overtimeRate
       : null;
+
+  const earnedSalary =
+    salary !== null ? round2((salary / daysInMonth) * workingDays) : null;
+
+  let overtimeHours = 0;
+  let overtimeTotal = 0;
+  for (const ot of overtimeEntries) {
+    if (ot.staffId === member.id && ot.date.startsWith(monthKey)) {
+      overtimeHours += ot.hours;
+      overtimeTotal += ot.amount;
+    }
+  }
+  overtimeHours = round2(overtimeHours);
+  overtimeTotal = round2(overtimeTotal);
+
+  let bonusTotal = 0;
+  for (const bonus of bonusEntries) {
+    if (bonus.staffId === member.id && bonus.date.startsWith(monthKey)) {
+      bonusTotal += bonus.amount;
+    }
+  }
+  bonusTotal = round2(bonusTotal);
+
+  let advanceTotal = 0;
+  for (const adv of advances) {
+    if (adv.staffId === member.id && adv.date.startsWith(monthKey)) {
+      advanceTotal += adv.amount;
+    }
+  }
+  advanceTotal = round2(advanceTotal);
+
+  const hasFinancialData =
+    earnedSalary !== null ||
+    overtimeTotal > 0 ||
+    bonusTotal > 0 ||
+    advanceTotal > 0;
+
+  const payableAmount = hasFinancialData
+    ? round2((earnedSalary ?? 0) + overtimeTotal + bonusTotal - advanceTotal)
+    : null;
 
   return {
     staffId: member.id,
     staffName: member.name,
     mobile: member.mobile,
     monthlySalary: salary,
+    overtimeRate,
     monthKey,
     daysInMonth,
     present,
@@ -63,6 +113,11 @@ export function computeStaffMonthSummary(
     halfDay,
     holiday,
     workingDays,
+    earnedSalary,
+    overtimeHours,
+    overtimeTotal,
+    bonusTotal,
+    advanceTotal,
     payableAmount,
   };
 }
@@ -72,6 +127,13 @@ export function computeAllStaffMonthSummaries(
   monthKey: string
 ): StaffMonthSummary[] {
   return data.staff.map((member) =>
-    computeStaffMonthSummary(member, data.staffAttendance[member.id], monthKey)
+    computeStaffMonthSummary(
+      member,
+      data.staffAttendance[member.id],
+      monthKey,
+      data.advances,
+      data.overtimeEntries,
+      data.bonusEntries
+    )
   );
 }

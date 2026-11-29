@@ -17,6 +17,39 @@ export interface StaffMember {
   name: string;
   mobile?: string;
   monthlySalary?: number | null;
+  overtimeRate?: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdvanceRecord {
+  id: string;
+  staffId: string;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OvertimeRecord {
+  id: string;
+  staffId: string;
+  hours: number;
+  ratePerHour: number;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BonusRecord {
+  id: string;
+  staffId: string;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  note?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -45,6 +78,7 @@ export interface StaffMonthSummary {
   staffName: string;
   mobile?: string;
   monthlySalary: number | null;
+  overtimeRate: number | null;
   monthKey: string;
   daysInMonth: number;
   present: number;
@@ -53,6 +87,11 @@ export interface StaffMonthSummary {
   halfDay: number;
   holiday: number;
   workingDays: number;
+  earnedSalary: number | null;
+  overtimeHours: number;
+  overtimeTotal: number;
+  bonusTotal: number;
+  advanceTotal: number;
   payableAmount: number | null;
 }
 
@@ -78,14 +117,21 @@ export interface AttendanceChangeLogEntry {
   changedAt: string; // ISO timestamp
 }
 
+export type AppLanguage = "hinglish" | "hindi";
+
 export interface HisaabData {
-  version: 3;
+  version: 4;
   staff: StaffMember[];
   staffAttendance: Record<string, Record<string, AttendanceRecord>>;
+  advances: AdvanceRecord[];
+  overtimeEntries: OvertimeRecord[];
+  bonusEntries: BonusRecord[];
   expenses: ExpenseRecord[];
   monthlyBudget: number | null;
   security: SecurityConfig | null;
   changeLog: AttendanceChangeLogEntry[];
+  language: AppLanguage;
+  reminderTime: string; // HH:mm (24h, default "19:00")
 }
 
 export type AppTab = "attendance" | "staff" | "kharcha" | "settings";

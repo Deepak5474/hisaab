@@ -28,6 +28,7 @@ import {
   shiftMonth,
   toMonthKey,
 } from "@/lib/format";
+import { getStatusLabel, getStrings } from "@/lib/i18n";
 import {
   AttendanceRecord,
   AttendanceStatus,
@@ -77,6 +78,7 @@ export function AttendanceTab({
   onRequireAdmin,
   onLockAdminNow,
 }: AttendanceTabProps) {
+  const t = getStrings(data.language);
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [monthIndex, setMonthIndex] = useState(now.getMonth());
@@ -153,8 +155,22 @@ export function AttendanceTab({
 
   const staffSummary = useMemo(() => {
     if (!activeStaff) return null;
-    return computeStaffMonthSummary(activeStaff, activeAttendance, monthKey);
-  }, [activeStaff, activeAttendance, monthKey]);
+    return computeStaffMonthSummary(
+      activeStaff,
+      activeAttendance,
+      monthKey,
+      data.advances,
+      data.overtimeEntries,
+      data.bonusEntries
+    );
+  }, [
+    activeStaff,
+    activeAttendance,
+    monthKey,
+    data.advances,
+    data.overtimeEntries,
+    data.bonusEntries,
+  ]);
 
   const calendarCells = useMemo(() => {
     const firstDayWeekday = new Date(year, monthIndex, 1).getDay();
@@ -236,7 +252,7 @@ export function AttendanceTab({
           }`}
         >
           <CalendarDays className="h-4 w-4" />
-          <span>Calendar</span>
+          <span>{t.subCalendar}</span>
         </button>
 
         <button
@@ -249,7 +265,7 @@ export function AttendanceTab({
           }`}
         >
           <UserCheck className="h-4 w-4" />
-          <span>Aaj ki Haziri</span>
+          <span>{t.subHaziri}</span>
         </button>
 
         <button
@@ -262,7 +278,7 @@ export function AttendanceTab({
           }`}
         >
           <TableProperties className="h-4 w-4" />
-          <span>Summary</span>
+          <span>{t.subSummary}</span>
         </button>
       </div>
 
@@ -271,6 +287,7 @@ export function AttendanceTab({
         <AajKiHaziri
           staff={data.staff}
           staffAttendance={data.staffAttendance}
+          language={data.language}
           onSaveDay={onSaveDay}
           onDeleteDay={onDeleteDay}
         />
@@ -306,7 +323,7 @@ export function AttendanceTab({
           <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-3">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Staff Chunein
+                {t.selectStaff}
               </span>
               {activeStaff.monthlySalary ? (
                 <span className="text-[11px] font-semibold text-emerald-400">
@@ -348,14 +365,15 @@ export function AttendanceTab({
               </div>
               <div>
                 <p className="text-base font-bold text-white">
-                  Aaj ki Attendance ({activeStaff.name})
+                  {t.todayAttendanceFor(activeStaff.name)}
                 </p>
                 <p className="text-xs text-slate-300">
                   {todayRecord
-                    ? `Marked: ${
-                        ATTENDANCE_STATUS_MAP[todayRecord.status].label
-                      }${todayRecord.note ? ` • ${todayRecord.note}` : ""}`
-                    : "Tap karke aaj ka status lagayein"}
+                    ? `${t.markedLabel}: ${getStatusLabel(
+                        todayRecord.status,
+                        data.language
+                      )}${todayRecord.note ? ` • ${todayRecord.note}` : ""}`
+                    : t.tapToMarkToday}
                 </p>
               </div>
             </div>
@@ -365,11 +383,11 @@ export function AttendanceTab({
                   ATTENDANCE_STATUS_MAP[todayRecord.status].badgeBg
                 }`}
               >
-                {ATTENDANCE_STATUS_MAP[todayRecord.status].label}
+                {getStatusLabel(todayRecord.status, data.language)}
               </span>
             ) : (
               <span className="shrink-0 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950">
-                Mark Karo
+                {t.markNow}
               </span>
             )}
           </button>
@@ -389,10 +407,10 @@ export function AttendanceTab({
             <div className="flex items-baseline justify-between border-b border-slate-800 pb-3">
               <div>
                 <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
-                  Working Days ({activeStaff.name})
+                  {t.workingDaysLabel(activeStaff.name)}
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  Present + Holiday + (Half Day × 0.5)
+                  {t.workingDaysFormula}
                 </p>
               </div>
               <div className="text-right">
@@ -409,7 +427,7 @@ export function AttendanceTab({
               staffSummary?.payableAmount !== undefined && (
                 <div className="mt-2.5 flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
                   <span className="text-xs font-semibold text-emerald-200">
-                    Is Mahine ki Payable Salary
+                    {t.payableThisMonth}
                   </span>
                   <span className="text-base font-extrabold text-emerald-400">
                     {formatINR(staffSummary.payableAmount)}
@@ -427,11 +445,7 @@ export function AttendanceTab({
                     {statusCountMap[status.value]}
                   </span>
                   <span className="mt-0.5 text-[10px] font-semibold leading-tight text-slate-200">
-                    {status.value === "holiday"
-                      ? "Holiday"
-                      : status.value === "half_day"
-                      ? "Half Day"
-                      : status.label}
+                    {getStatusLabel(status.value, data.language)}
                   </span>
                 </div>
               ))}
@@ -580,7 +594,7 @@ export function AttendanceTab({
                       />
                       <div>
                         <p className="text-sm font-bold text-white">
-                          {item.label}
+                          {getStatusLabel(item.value, data.language)}
                         </p>
                         <p className="text-xs text-slate-400">{item.hinglish}</p>
                       </div>
@@ -601,7 +615,7 @@ export function AttendanceTab({
                 className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-300"
               >
                 <MessageSquare className="h-3.5 w-3.5 text-slate-400" />
-                Note (Optional)
+                {t.noteOptional}
               </label>
               <input
                 id="attendance-note"
@@ -622,7 +636,7 @@ export function AttendanceTab({
                   className="flex h-12 items-center justify-center gap-1.5 rounded-2xl border border-rose-500/40 bg-rose-500/15 px-4 text-sm font-bold text-rose-300 transition active:scale-95"
                 >
                   <Trash2 className="h-4 w-4" />
-                  Hatao
+                  {t.clearBtn}
                 </button>
               )}
               <button
@@ -630,7 +644,7 @@ export function AttendanceTab({
                 onClick={handleSave}
                 className="flex h-12 flex-1 items-center justify-center rounded-2xl bg-emerald-500 text-base font-bold text-slate-950 shadow-lg shadow-emerald-950/50 transition active:scale-95 hover:bg-emerald-400"
               >
-                Save Karo
+                {t.saveBtn}
               </button>
             </div>
           </div>

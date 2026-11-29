@@ -4,7 +4,9 @@ import { useState } from "react";
 import { CalendarCheck2, MessageSquare } from "lucide-react";
 import { ATTENDANCE_STATUS_MAP } from "@/lib/constants";
 import { formatFriendlyDate, formatINR, getTodayKey } from "@/lib/format";
+import { getStatusLabel, getStrings } from "@/lib/i18n";
 import {
+  AppLanguage,
   AttendanceRecord,
   AttendanceStatus,
   StaffMember,
@@ -13,6 +15,7 @@ import {
 interface AajKiHaziriProps {
   staff: StaffMember[];
   staffAttendance: Record<string, Record<string, AttendanceRecord>>;
+  language: AppLanguage;
   onSaveDay: (
     staffId: string,
     dateKey: string,
@@ -57,9 +60,11 @@ const QUICK_BUTTONS: Array<{
 export function AajKiHaziri({
   staff,
   staffAttendance,
+  language,
   onSaveDay,
   onDeleteDay,
 }: AajKiHaziriProps) {
+  const t = getStrings(language);
   const todayKey = getTodayKey();
   const [openNoteStaffId, setOpenNoteStaffId] = useState<string | null>(null);
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
@@ -115,9 +120,9 @@ export function AajKiHaziri({
             <CalendarCheck2 className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-sm font-extrabold text-white">Aaj ki Haziri</p>
+            <p className="text-sm font-extrabold text-white">{t.haziriTitle}</p>
             <p className="text-xs text-slate-300">
-              {formatFriendlyDate(todayKey)} • Sabhi staff ek saath mark karein
+              {t.haziriSubtitle(formatFriendlyDate(todayKey))}
             </p>
           </div>
         </div>
@@ -125,7 +130,7 @@ export function AajKiHaziri({
           <span className="text-sm font-extrabold text-emerald-400">
             {markedCount}/{staff.length}
           </span>
-          <p className="text-[10px] text-slate-400">Marked</p>
+          <p className="text-[10px] text-slate-400">{t.markedLabel}</p>
         </div>
       </div>
 
@@ -163,15 +168,15 @@ export function AajKiHaziri({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1.5">
-                  {statusMeta ? (
+                  {statusMeta && record ? (
                     <span
                       className={`rounded-lg px-2 py-1 text-[11px] font-extrabold ${statusMeta.badgeBg}`}
                     >
-                      {statusMeta.label}
+                      {getStatusLabel(record.status, language)}
                     </span>
                   ) : (
                     <span className="rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-1 text-[11px] font-semibold text-slate-400">
-                      Pending
+                      {t.pendingLabel}
                     </span>
                   )}
 
@@ -242,7 +247,7 @@ export function AajKiHaziri({
       </div>
 
       <p className="px-1 text-center text-[11px] text-slate-500">
-        Tip: Kisi button ko dobara tap karne par aaj ka status clear ho jayega.
+        {t.haziriTip}
       </p>
     </div>
   );

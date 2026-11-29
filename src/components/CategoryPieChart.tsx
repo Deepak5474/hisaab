@@ -2,7 +2,8 @@
 
 import { EXPENSE_CATEGORY_MAP } from "@/lib/constants";
 import { formatINR } from "@/lib/format";
-import { ExpenseCategory } from "@/types/hisaab";
+import { getExpenseCategoryLabel, getStrings } from "@/lib/i18n";
+import { AppLanguage, ExpenseCategory } from "@/types/hisaab";
 
 export interface CategoryTotalItem {
   category: ExpenseCategory;
@@ -13,12 +14,15 @@ export interface CategoryTotalItem {
 interface CategoryPieChartProps {
   items: CategoryTotalItem[];
   totalAmount: number;
+  language: AppLanguage;
 }
 
 export function CategoryPieChart({
   items,
   totalAmount,
+  language,
 }: CategoryPieChartProps) {
+  const t = getStrings(language);
   const radius = 38;
   const circumference = 2 * Math.PI * radius;
 
@@ -28,7 +32,7 @@ export function CategoryPieChart({
     <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
       <div className="mb-3 flex items-center justify-between">
         <h3 className="text-sm font-bold text-slate-100">
-          Category-wise Kharcha
+          {t.categoryWiseExpense}
         </h3>
         <span className="text-xs text-slate-400">
           {items.length} {items.length === 1 ? "category" : "categories"}
@@ -98,7 +102,9 @@ export function CategoryPieChart({
                   <div className="flex items-center justify-between text-xs">
                     <span className="flex items-center gap-1.5 font-semibold text-slate-200">
                       <span>{meta.emoji}</span>
-                      <span>{meta.label}</span>
+                      <span>
+                        {getExpenseCategoryLabel(item.category, language)}
+                      </span>
                       <span className="text-[11px] font-normal text-slate-400">
                         ({Math.round(item.percentage)}%)
                       </span>

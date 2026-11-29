@@ -2,12 +2,16 @@ import { computeAllStaffMonthSummaries } from "@/lib/attendance";
 import { ATTENDANCE_STATUS_MAP, EXPENSE_CATEGORIES } from "@/lib/constants";
 import { getTodayKey } from "@/lib/format";
 import {
+  AdvanceRecord,
+  AppLanguage,
   AttendanceChangeLogEntry,
   AttendanceRecord,
   AttendanceStatus,
+  BonusRecord,
   ExpenseCategory,
   ExpenseRecord,
   HisaabData,
+  OvertimeRecord,
   SecurityConfig,
   StaffMember,
   StaffMonthSummary,
@@ -23,21 +27,27 @@ export function createDefaultMainStaff(): StaffMember {
     name: "Main",
     mobile: undefined,
     monthlySalary: null,
+    overtimeRate: null,
     createdAt: now,
     updatedAt: now,
   };
 }
 
 export const EMPTY_HISAAB_DATA: HisaabData = {
-  version: 3,
+  version: 4,
   staff: [createDefaultMainStaff()],
   staffAttendance: {
     [DEFAULT_MAIN_STAFF_ID]: {},
   },
+  advances: [],
+  overtimeEntries: [],
+  bonusEntries: [],
   expenses: [],
   monthlyBudget: null,
   security: null,
   changeLog: [],
+  language: "hinglish",
+  reminderTime: "19:00",
 };
 
 const VALID_STATUSES = new Set<AttendanceStatus>([
@@ -177,11 +187,10 @@ export function loadHisaabData(): HisaabData {
     const parsed = JSON.parse(raw);
     const sanitized = sanitizeHisaabData(parsed);
 
-    // Persist upgrade cleanly if data was v1 or v2
     if (
       parsed &&
       typeof parsed === "object" &&
-      (parsed as { version?: number }).version !== 3
+      (parsed as { version?: number }).version !== 4
     ) {
       saveHisaabData(sanitized);
     }
@@ -210,6 +219,13 @@ export function clearHisaabData(): void {
   }
 }
 
+function sanitizePositiveNumber(raw: unknown): number | null {
+  if (raw === null || raw === undefined) return null;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) return null;
+  return Math.round(parsed * 100) / 100;
+}
+
 export function sanitizeHisaabData(raw: unknown): HisaabData {
   if (!raw || typeof raw !== "object") {
     throw new Error("Backup file format sahi nahi hai.");
@@ -235,14 +251,6 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
       if (seenStaffIds.has(id)) continue;
       seenStaffIds.add(id);
 
-      let monthlySalary: number | null = null;
-      if (s.monthlySalary !== null && s.monthlySalary !== undefined) {
-        const parsedSalary = Number(s.monthlySalary);
-        if (Number.isFinite(parsedSalary) && parsedSalary > 0) {
-          monthlySalary = Math.round(parsedSalary * 100) / 100;
-        }
-      }
-
       cleanStaff.push({
         id,
         name,
@@ -250,7 +258,8 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
           typeof s.mobile === "string" && s.mobile.trim()
             ? s.mobile.trim()
             : undefined,
-        monthlySalary,
+        monthlySalary: sanitizePositiveNumber(s.monthlySalary),
+        overtimeRate: sanitizePositiveNumber(s.overtimeRate),
         createdAt: typeof s.createdAt === "string" ? s.createdAt : now,
         updatedAt: typeof s.updatedAt === "string" ? s.updatedAt : now,
       });
@@ -280,7 +289,6 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
     }
   }
 
-  // Legacy v1 flat attendance object -> safely move to "Main" (or first staff member)
   if (obj.attendance && typeof obj.attendance === "object") {
     const legacyRecords = sanitizeAttendanceMap(obj.attendance);
     if (Object.keys(legacyRecords).length > 0) {
@@ -294,14 +302,104 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
     }
   }
 
+  // Advances
+  const cleanAdvances: AdvanceRecord[] = [];
+  if (Array.isArray(obj.advances)) {
+    for (const item of obj.advances) {
+      if (!item || typeof item !== "object") continue;
+      const adv = item as Record<string, unknown>;
+      const staffId = typeof adv.staffId === "string" ? adv.staffId : "";
+      if (!seenStaffIds.has(staffId)) continue;
+      const amount = sanitizePositiveNumber(adv.amount);
+      if (amount === null || !isDateKey(adv.date)) continue;
+      cleanAdvances.push({
+        id:
+          typeof adv.id === "string" && adv.id.trim()
+            ? adv.id
+            : `adv-${Math.random().toString(36).slice(2, 9)}`,
+        staffId,
+        amount,
+        date: adv.date,
+        note:
+          typeof adv.note === "string" && adv.note.trim()
+            ? adv.note.trim()
+            : undefined,
+        createdAt: typeof adv.createdAt === "string" ? adv.createdAt : now,
+        updatedAt: typeof adv.updatedAt === "string" ? adv.updatedAt : now,
+      });
+    }
+  }
+
+  // Overtime entries
+  const cleanOvertime: OvertimeRecord[] = [];
+  if (Array.isArray(obj.overtimeEntries)) {
+    for (const item of obj.overtimeEntries) {
+      if (!item || typeof item !== "object") continue;
+      const ot = item as Record<string, unknown>;
+      const staffId = typeof ot.staffId === "string" ? ot.staffId : "";
+      if (!seenStaffIds.has(staffId)) continue;
+      const hours = sanitizePositiveNumber(ot.hours);
+      const ratePerHour = sanitizePositiveNumber(ot.ratePerHour);
+      if (hours === null || ratePerHour === null || !isDateKey(ot.date)) continue;
+      const amount =
+        sanitizePositiveNumber(ot.amount) ??
+        Math.round(hours * ratePerHour * 100) / 100;
+      cleanOvertime.push({
+        id:
+          typeof ot.id === "string" && ot.id.trim()
+            ? ot.id
+            : `ot-${Math.random().toString(36).slice(2, 9)}`,
+        staffId,
+        hours,
+        ratePerHour,
+        amount,
+        date: ot.date,
+        note:
+          typeof ot.note === "string" && ot.note.trim()
+            ? ot.note.trim()
+            : undefined,
+        createdAt: typeof ot.createdAt === "string" ? ot.createdAt : now,
+        updatedAt: typeof ot.updatedAt === "string" ? ot.updatedAt : now,
+      });
+    }
+  }
+
+  // Bonus entries
+  const cleanBonus: BonusRecord[] = [];
+  if (Array.isArray(obj.bonusEntries)) {
+    for (const item of obj.bonusEntries) {
+      if (!item || typeof item !== "object") continue;
+      const b = item as Record<string, unknown>;
+      const staffId = typeof b.staffId === "string" ? b.staffId : "";
+      if (!seenStaffIds.has(staffId)) continue;
+      const amount = sanitizePositiveNumber(b.amount);
+      if (amount === null || !isDateKey(b.date)) continue;
+      cleanBonus.push({
+        id:
+          typeof b.id === "string" && b.id.trim()
+            ? b.id
+            : `bon-${Math.random().toString(36).slice(2, 9)}`,
+        staffId,
+        amount,
+        date: b.date,
+        note:
+          typeof b.note === "string" && b.note.trim()
+            ? b.note.trim()
+            : undefined,
+        createdAt: typeof b.createdAt === "string" ? b.createdAt : now,
+        updatedAt: typeof b.updatedAt === "string" ? b.updatedAt : now,
+      });
+    }
+  }
+
+  // Expenses
   const cleanExpenses: ExpenseRecord[] = [];
   if (Array.isArray(obj.expenses)) {
     for (const item of obj.expenses) {
       if (!item || typeof item !== "object") continue;
       const exp = item as Record<string, unknown>;
-      const amount = Number(exp.amount);
-      if (!Number.isFinite(amount) || amount <= 0) continue;
-      if (!isDateKey(exp.date)) continue;
+      const amount = sanitizePositiveNumber(exp.amount);
+      if (amount === null || !isDateKey(exp.date)) continue;
       const category: ExpenseCategory =
         typeof exp.category === "string" &&
         VALID_CATEGORIES.has(exp.category as ExpenseCategory)
@@ -313,7 +411,7 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
           typeof exp.id === "string" && exp.id.trim()
             ? exp.id
             : `${exp.date}-${Math.random().toString(36).slice(2, 9)}`,
-        amount: Math.round(amount * 100) / 100,
+        amount,
         category,
         date: exp.date,
         note:
@@ -326,22 +424,28 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
     }
   }
 
-  let monthlyBudget: number | null = null;
-  if (obj.monthlyBudget !== null && obj.monthlyBudget !== undefined) {
-    const parsedBudget = Number(obj.monthlyBudget);
-    if (Number.isFinite(parsedBudget) && parsedBudget > 0) {
-      monthlyBudget = Math.round(parsedBudget * 100) / 100;
-    }
-  }
+  const language: AppLanguage =
+    obj.language === "hindi" ? "hindi" : "hinglish";
+
+  const reminderTime =
+    typeof obj.reminderTime === "string" &&
+    /^\d{2}:\d{2}$/.test(obj.reminderTime)
+      ? obj.reminderTime
+      : "19:00";
 
   return {
-    version: 3,
+    version: 4,
     staff: cleanStaff,
     staffAttendance: cleanStaffAttendance,
+    advances: cleanAdvances,
+    overtimeEntries: cleanOvertime,
+    bonusEntries: cleanBonus,
     expenses: cleanExpenses,
-    monthlyBudget,
+    monthlyBudget: sanitizePositiveNumber(obj.monthlyBudget),
     security: sanitizeSecurityConfig(obj.security),
     changeLog: sanitizeChangeLog(obj.changeLog),
+    language,
+    reminderTime,
   };
 }
 
@@ -359,13 +463,15 @@ export function buildJsonBackupPayload(data: HisaabData): HisaabBackupPayload {
       monthKeys.add(rec.date.slice(0, 7));
     }
   }
+  for (const adv of data.advances) monthKeys.add(adv.date.slice(0, 7));
+  for (const ot of data.overtimeEntries) monthKeys.add(ot.date.slice(0, 7));
+  for (const b of data.bonusEntries) monthKeys.add(b.date.slice(0, 7));
 
   const staffSummary: Record<string, StaffMonthSummary[]> = {};
   for (const monthKey of Array.from(monthKeys).sort()) {
     staffSummary[monthKey] = computeAllStaffMonthSummaries(data, monthKey);
   }
 
-  // Note: `security` only ever holds salted hashes (no plaintext PINs)
   return {
     ...data,
     exportedAt: new Date().toISOString(),
@@ -390,6 +496,7 @@ function csvRow(cells: Array<string | number>): string {
 
 export function buildMonthCsv(data: HisaabData, monthKey: string): string {
   const staffSummaries = computeAllStaffMonthSummaries(data, monthKey);
+  const staffNameMap = new Map(data.staff.map((s) => [s.id, s.name]));
 
   const attendanceRows: Array<{
     date: string;
@@ -416,6 +523,18 @@ export function buildMonthCsv(data: HisaabData, monthKey: string): string {
     return a.staffName.localeCompare(b.staffName);
   });
 
+  const monthAdvances = data.advances
+    .filter((a) => a.date.startsWith(monthKey))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  const monthOvertime = data.overtimeEntries
+    .filter((o) => o.date.startsWith(monthKey))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  const monthBonuses = data.bonusEntries
+    .filter((b) => b.date.startsWith(monthKey))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
   const expenseRows = data.expenses
     .filter((exp) => exp.date.startsWith(monthKey))
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -432,7 +551,7 @@ export function buildMonthCsv(data: HisaabData, monthKey: string): string {
   lines.push(csvRow(["OVERALL SUMMARY", "VALUE"]));
   lines.push(csvRow(["Total Staff", data.staff.length]));
   lines.push(
-    csvRow(["Total Staff Payable (INR)", Math.round(totalPayable * 100) / 100])
+    csvRow(["Total Final Payable (INR)", Math.round(totalPayable * 100) / 100])
   );
   lines.push(csvRow(["Total Kharcha (INR)", totalKharcha]));
   lines.push(
@@ -449,6 +568,7 @@ export function buildMonthCsv(data: HisaabData, monthKey: string): string {
       "Staff Name",
       "Mobile",
       "Monthly Salary (INR)",
+      "OT Rate (INR/hr)",
       "Days in Month",
       "Present",
       "Half Day (0.5)",
@@ -456,7 +576,12 @@ export function buildMonthCsv(data: HisaabData, monthKey: string): string {
       "Leave",
       "Holiday (Paid)",
       "Working Days",
-      "Payable Amount (INR)",
+      "Earned Salary (INR)",
+      "Overtime Hours",
+      "Overtime (INR)",
+      "Bonus (INR)",
+      "Advance Deducted (INR)",
+      "Final Payable (INR)",
     ])
   );
   for (const summary of staffSummaries) {
@@ -465,6 +590,7 @@ export function buildMonthCsv(data: HisaabData, monthKey: string): string {
         summary.staffName,
         summary.mobile ?? "",
         summary.monthlySalary !== null ? summary.monthlySalary : "Not Set",
+        summary.overtimeRate !== null ? summary.overtimeRate : "Not Set",
         summary.daysInMonth,
         summary.present,
         summary.halfDay,
@@ -472,9 +598,68 @@ export function buildMonthCsv(data: HisaabData, monthKey: string): string {
         summary.leave,
         summary.holiday,
         summary.workingDays,
+        summary.earnedSalary !== null ? summary.earnedSalary : "Not Set",
+        summary.overtimeHours,
+        summary.overtimeTotal,
+        summary.bonusTotal,
+        summary.advanceTotal,
         summary.payableAmount !== null ? summary.payableAmount : "Not Set",
       ])
     );
+  }
+
+  lines.push("");
+  lines.push(csvRow(["ADVANCE / UDHAAR"]));
+  lines.push(csvRow(["Date", "Staff Name", "Amount (INR)", "Note"]));
+  if (monthAdvances.length === 0) {
+    lines.push(csvRow(["No advance entries", "", 0, ""]));
+  } else {
+    for (const adv of monthAdvances) {
+      lines.push(
+        csvRow([
+          adv.date,
+          staffNameMap.get(adv.staffId) ?? "Staff",
+          adv.amount,
+          adv.note ?? "",
+        ])
+      );
+    }
+  }
+
+  lines.push("");
+  lines.push(csvRow(["OVERTIME & BONUS"]));
+  lines.push(
+    csvRow(["Date", "Staff Name", "Type", "Hours", "Rate (INR/hr)", "Amount (INR)", "Note"])
+  );
+  if (monthOvertime.length === 0 && monthBonuses.length === 0) {
+    lines.push(csvRow(["No overtime or bonus entries", "", "", "", "", 0, ""]));
+  } else {
+    for (const ot of monthOvertime) {
+      lines.push(
+        csvRow([
+          ot.date,
+          staffNameMap.get(ot.staffId) ?? "Staff",
+          "Overtime",
+          ot.hours,
+          ot.ratePerHour,
+          ot.amount,
+          ot.note ?? "",
+        ])
+      );
+    }
+    for (const bon of monthBonuses) {
+      lines.push(
+        csvRow([
+          bon.date,
+          staffNameMap.get(bon.staffId) ?? "Staff",
+          "Bonus",
+          "",
+          "",
+          bon.amount,
+          bon.note ?? "",
+        ])
+      );
+    }
   }
 
   lines.push("");
