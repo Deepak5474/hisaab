@@ -112,6 +112,8 @@ export interface AppStrings {
   noExpensesYet: string;
 
   // Settings Tab
+  themeTitle: string;
+  themeDesc: string;
   languageTitle: string;
   languageDesc: string;
   dailyReminderTitle: string;
@@ -238,6 +240,8 @@ const HINGLISH: AppStrings = {
   allExpensesCount: (count) => `Saare Kharche (${count})`,
   noExpensesYet: "Abhi koi entry nahi hai",
 
+  themeTitle: "Theme (Rang)",
+  themeDesc: "App, lock screen aur salary slip ka rang chunein",
   languageTitle: "App Language (Bhasha)",
   languageDesc: "Poora app aur Salary Slip is bhasha mein dikhegi",
   dailyReminderTitle: "Daily Attendance Reminder",
@@ -364,6 +368,8 @@ const HINDI: AppStrings = {
   allExpensesCount: (count) => `सभी खर्चे (${count})`,
   noExpensesYet: "अभी कोई खर्चा दर्ज नहीं है",
 
+  themeTitle: "थीम (Theme)",
+  themeDesc: "ऐप, लॉक स्क्रीन और सैलरी स्लिप का रंग चुनें",
   languageTitle: "ऐप की भाषा (Language)",
   languageDesc: "पूरा ऐप और सैलरी स्लिप चुनी गई भाषा में दिखेगी",
   dailyReminderTitle: "दैनिक हाज़िरी रिमाइंडर",

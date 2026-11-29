@@ -62,7 +62,6 @@ export function KharchaTab({
   const [year, setYear] = useState(now.getFullYear());
   const [monthIndex, setMonthIndex] = useState(now.getMonth());
 
-  // Add/Edit Expense Modal state
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [amountInput, setAmountInput] = useState("");
@@ -71,11 +70,9 @@ export function KharchaTab({
   const [noteInput, setNoteInput] = useState("");
   const [formError, setFormError] = useState("");
 
-  // Budget editor state
   const [isBudgetOpen, setIsBudgetOpen] = useState(false);
   const [budgetInput, setBudgetInput] = useState("");
 
-  // Delete confirmation id
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const monthKey = toMonthKey(year, monthIndex);
@@ -179,7 +176,6 @@ export function KharchaTab({
       onAddExpense(payload);
     }
 
-    // Jump to the expense's month so user sees the saved entry immediately
     const [expYear, expMonth] = dateInput.split("-").map(Number);
     if (expYear && expMonth) {
       setYear(expYear);
@@ -234,17 +230,15 @@ export function KharchaTab({
 
   return (
     <div className="space-y-4">
-      {/* Big Add Kharcha Button */}
       <button
         type="button"
         onClick={openAddForm}
-        className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-emerald-500 px-4 py-4 text-base font-extrabold text-slate-950 shadow-lg shadow-emerald-950/50 transition active:scale-[0.98] hover:bg-emerald-400"
+        className="h-accent-btn flex w-full items-center justify-center gap-2.5 rounded-2xl px-4 py-4 text-base font-extrabold transition active:scale-[0.98]"
       >
         <Plus className="h-5 w-5 stroke-[3]" />
         {t.addExpenseBtn}
       </button>
 
-      {/* Month Navigator */}
       <MonthNavigator
         year={year}
         monthIndex={monthIndex}
@@ -255,73 +249,82 @@ export function KharchaTab({
       />
 
       {/* Month Total & Budget Card */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
+      <div className="h-glass-surface p-4">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+            <p className="text-xs font-medium uppercase tracking-wider text-[var(--h-muted)]">
               {t.monthTotalExpense}
             </p>
-            <p className="mt-1 text-3xl font-extrabold tracking-tight text-white">
+            <p className="mt-1 text-3xl font-extrabold tracking-tight text-[var(--h-text)]">
               {formatINR(monthTotal)}
             </p>
           </div>
           <button
             type="button"
             onClick={openBudgetEditor}
-            className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 transition active:scale-95 hover:bg-slate-700"
+            className="h-subtle flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold text-[var(--h-text)] transition active:scale-95"
           >
-            <Wallet className="h-3.5 w-3.5 text-emerald-400" />
+            <Wallet className="h-3.5 w-3.5 text-[var(--h-accent-text)]" />
             {monthlyBudget !== null ? t.editBudget : t.setBudget}
           </button>
         </div>
 
         {monthlyBudget !== null && (
-          <div className="mt-4 space-y-2 border-t border-slate-800 pt-3">
+          <div className="mt-4 space-y-2 border-t border-[var(--h-border)] pt-3">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-slate-400">
+              <span className="text-[var(--h-muted)]">
                 {t.monthlyBudgetLabel}:{" "}
-                <strong className="text-slate-200">
+                <strong className="text-[var(--h-text)]">
                   {formatINR(monthlyBudget)}
                 </strong>
               </span>
               <span
-                className={`font-bold ${
-                  isOverBudget
-                    ? "text-rose-400"
+                className="font-bold"
+                style={{
+                  color: isOverBudget
+                    ? "var(--h-danger-text)"
                     : isNearBudget
-                    ? "text-amber-400"
-                    : "text-emerald-400"
-                }`}
+                    ? "var(--h-warn-text)"
+                    : "var(--h-accent-text)",
+                }}
               >
                 {Math.round((monthTotal / monthlyBudget) * 100)}% used
               </span>
             </div>
 
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-800">
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--h-subtle)]">
               <div
-                className={`h-full rounded-full transition-all duration-300 ${
-                  isOverBudget
-                    ? "bg-rose-500"
+                className="h-full rounded-full transition-all duration-300"
+                style={{
+                  width: `${budgetPercent}%`,
+                  backgroundColor: isOverBudget
+                    ? "#ef4444"
                     : isNearBudget
-                    ? "bg-amber-400"
-                    : "bg-emerald-500"
-                }`}
-                style={{ width: `${budgetPercent}%` }}
+                    ? "#f59e0b"
+                    : "var(--h-accent)",
+                }}
               />
             </div>
 
             {isOverBudget ? (
-              <div className="flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2.5 text-xs text-rose-200">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+              <div
+                style={{
+                  backgroundColor: "var(--h-danger-soft)",
+                  borderColor: "var(--h-danger-border)",
+                  color: "var(--h-danger-text)",
+                }}
+                className="flex items-start gap-2 rounded-xl border px-3 py-2.5 text-xs"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
                   <strong>{t.budgetCrossed}</strong>{" "}
                   <strong>{formatINR(monthTotal - monthlyBudget)}</strong>
                 </span>
               </div>
             ) : (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[var(--h-muted)]">
                 {t.remainingBudget}:{" "}
-                <strong className="text-emerald-400">
+                <strong className="text-[var(--h-accent-text)]">
                   {formatINR(monthlyBudget - monthTotal)}
                 </strong>
               </p>
@@ -339,35 +342,29 @@ export function KharchaTab({
 
       {/* Entries Grouped by Date */}
       <div className="space-y-3">
-        <h3 className="px-1 text-sm font-bold text-slate-200">
+        <h3 className="px-1 text-sm font-bold text-[var(--h-text-2)]">
           {t.allExpensesCount(monthExpenses.length)}
         </h3>
 
         {groupedByDate.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 px-4 py-8 text-center">
-            <p className="text-sm font-medium text-slate-300">
+          <div className="h-glass-surface border-dashed px-4 py-8 text-center">
+            <p className="text-sm font-medium text-[var(--h-text-2)]">
               {t.noExpensesYet}
-            </p>
-            <p className="mt-1 text-xs text-slate-500">
-              Upar &ldquo;Naya Kharcha Add Karein&rdquo; button dabayein.
             </p>
           </div>
         ) : (
           groupedByDate.map((group) => (
-            <div
-              key={group.date}
-              className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/90"
-            >
-              <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900 px-4 py-2.5">
-                <span className="text-xs font-bold uppercase tracking-wide text-slate-300">
+            <div key={group.date} className="h-glass-surface overflow-hidden">
+              <div className="flex items-center justify-between border-b border-[var(--h-border)] px-4 py-2.5">
+                <span className="text-xs font-bold uppercase tracking-wide text-[var(--h-text-2)]">
                   {formatFriendlyDate(group.date)}
                 </span>
-                <span className="text-xs font-bold text-emerald-400">
+                <span className="text-xs font-bold text-[var(--h-accent-text)]">
                   {formatINR(group.dayTotal)}
                 </span>
               </div>
 
-              <div className="divide-y divide-slate-800/80">
+              <div className="divide-y divide-[var(--h-border)]">
                 {group.items.map((item) => {
                   const meta = EXPENSE_CATEGORY_MAP[item.category];
                   const isConfirmingDelete = confirmDeleteId === item.id;
@@ -376,17 +373,15 @@ export function KharchaTab({
                     <div key={item.id} className="px-4 py-3">
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex min-w-0 items-center gap-3">
-                          <div
-                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-lg ${meta.pillBg} ${meta.pillBorder}`}
-                          >
+                          <div className="h-subtle flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-lg">
                             {meta.emoji}
                           </div>
                           <div className="min-w-0">
-                            <p className="text-sm font-bold text-white">
+                            <p className="text-sm font-bold text-[var(--h-text)]">
                               {getExpenseCategoryLabel(item.category, language)}
                             </p>
                             {item.note && (
-                              <p className="truncate text-xs text-slate-400">
+                              <p className="truncate text-xs text-[var(--h-muted)]">
                                 {item.note}
                               </p>
                             )}
@@ -394,14 +389,14 @@ export function KharchaTab({
                         </div>
 
                         <div className="flex shrink-0 items-center gap-2">
-                          <span className="text-sm font-extrabold text-white">
+                          <span className="text-sm font-extrabold text-[var(--h-text)]">
                             {formatINR(item.amount)}
                           </span>
                           <button
                             type="button"
                             onClick={() => openEditForm(item)}
                             aria-label="Edit kharcha"
-                            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-800 text-slate-300 transition active:scale-95 hover:bg-slate-700"
+                            className="h-subtle flex h-9 w-9 items-center justify-center rounded-xl border text-[var(--h-text-2)] transition active:scale-95"
                           >
                             <Pencil className="h-4 w-4" />
                           </button>
@@ -413,7 +408,12 @@ export function KharchaTab({
                               )
                             }
                             aria-label="Delete kharcha"
-                            className="flex h-9 w-9 items-center justify-center rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-400 transition active:scale-95 hover:bg-rose-500/20"
+                            style={{
+                              backgroundColor: "var(--h-danger-soft)",
+                              borderColor: "var(--h-danger-border)",
+                              color: "var(--h-danger-text)",
+                            }}
+                            className="flex h-9 w-9 items-center justify-center rounded-xl border transition active:scale-95"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -421,15 +421,22 @@ export function KharchaTab({
                       </div>
 
                       {isConfirmingDelete && (
-                        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2">
-                          <span className="text-xs font-semibold text-rose-200">
+                        <div
+                          style={{
+                            backgroundColor: "var(--h-danger-soft)",
+                            borderColor: "var(--h-danger-border)",
+                            color: "var(--h-danger-text)",
+                          }}
+                          className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-2"
+                        >
+                          <span className="text-xs font-semibold">
                             Ye entry delete karein?
                           </span>
                           <div className="flex gap-2">
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
-                              className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200"
+                              className="h-subtle rounded-lg border px-3 py-1.5 text-xs font-semibold text-[var(--h-text)]"
                             >
                               Nahi
                             </button>
@@ -444,7 +451,7 @@ export function KharchaTab({
                                   }
                                 );
                               }}
-                              className="rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-bold text-white"
+                              className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white"
                             >
                               Haan, Delete
                             </button>
@@ -463,38 +470,37 @@ export function KharchaTab({
       {/* Add / Edit Expense Modal */}
       {isFormOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={() => setIsFormOpen(false)}
         >
           <form
             onSubmit={handleFormSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-t-3xl border border-slate-800 bg-slate-900 p-5 pb-7 shadow-2xl sm:rounded-3xl"
+            className="h-glass-modal h-animate-modal w-full max-w-md rounded-t-3xl p-5 pb-7 sm:rounded-3xl"
           >
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-white">
+              <h3 className="text-lg font-bold text-[var(--h-text)]">
                 {editingId ? "Kharcha Edit Karein" : "Naya Kharcha Likhein"}
               </h3>
               <button
                 type="button"
                 onClick={() => setIsFormOpen(false)}
                 aria-label="Band karein"
-                className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-800 text-slate-300"
+                className="h-subtle flex h-10 w-10 items-center justify-center rounded-xl border text-[var(--h-text-2)]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            {/* Amount */}
             <div>
               <label
                 htmlFor="expense-amount"
-                className="mb-1.5 block text-xs font-semibold text-slate-300"
+                className="mb-1.5 block text-xs font-semibold text-[var(--h-text-2)]"
               >
                 Kitne Rupaye (₹)?
               </label>
               <div className="relative">
-                <IndianRupee className="absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-emerald-400" />
+                <IndianRupee className="absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--h-accent-text)]" />
                 <input
                   id="expense-amount"
                   type="number"
@@ -508,14 +514,13 @@ export function KharchaTab({
                   }}
                   placeholder="0"
                   autoFocus
-                  className="w-full rounded-2xl border border-slate-700 bg-slate-950 py-3.5 pl-10 pr-4 text-2xl font-extrabold text-white placeholder-slate-600 focus:border-emerald-500 focus:outline-none"
+                  className="h-input w-full rounded-2xl py-3.5 pl-10 pr-4 text-2xl font-extrabold focus:outline-none"
                 />
               </div>
             </div>
 
-            {/* Category Chips */}
             <div className="mt-4">
-              <p className="mb-2 text-xs font-semibold text-slate-300">
+              <p className="mb-2 text-xs font-semibold text-[var(--h-text-2)]">
                 Category Chunein
               </p>
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -528,24 +533,25 @@ export function KharchaTab({
                       onClick={() => setCategoryInput(cat.value)}
                       className={`flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-bold transition active:scale-95 ${
                         selected
-                          ? `${cat.pillBg} ${cat.pillBorder} ${cat.pillText} ring-1 ring-white/30`
-                          : "border-slate-800 bg-slate-800/60 text-slate-300 hover:bg-slate-800"
+                          ? "h-accent-pill ring-1 ring-[var(--h-accent)]"
+                          : "h-subtle text-[var(--h-text-2)]"
                       }`}
                     >
                       <span>{cat.emoji}</span>
-                      <span>{cat.label}</span>
+                      <span>
+                        {getExpenseCategoryLabel(cat.value, language)}
+                      </span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Date & Note */}
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label
                   htmlFor="expense-date"
-                  className="mb-1.5 block text-xs font-semibold text-slate-300"
+                  className="mb-1.5 block text-xs font-semibold text-[var(--h-text-2)]"
                 >
                   Tarikh (Date)
                 </label>
@@ -554,16 +560,16 @@ export function KharchaTab({
                   type="date"
                   value={dateInput}
                   onChange={(e) => setDateInput(e.target.value)}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                  className="h-input w-full rounded-xl px-3 py-3 text-sm focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="expense-note"
-                  className="mb-1.5 block text-xs font-semibold text-slate-300"
+                  className="mb-1.5 block text-xs font-semibold text-[var(--h-text-2)]"
                 >
-                  Note (Optional)
+                  {t.noteOptional}
                 </label>
                 <input
                   id="expense-note"
@@ -572,22 +578,22 @@ export function KharchaTab({
                   onChange={(e) => setNoteInput(e.target.value)}
                   placeholder="Jaise: Doodh, Auto..."
                   maxLength={100}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+                  className="h-input w-full rounded-xl px-3 py-3 text-sm focus:outline-none"
                 />
               </div>
             </div>
 
             {formError && (
-              <p className="mt-3 text-xs font-semibold text-rose-400">
+              <p className="mt-3 text-xs font-semibold text-[var(--h-danger-text)]">
                 {formError}
               </p>
             )}
 
             <button
               type="submit"
-              className="mt-5 flex h-12 w-full items-center justify-center rounded-2xl bg-emerald-500 text-base font-extrabold text-slate-950 shadow-lg shadow-emerald-950/50 transition active:scale-95 hover:bg-emerald-400"
+              className="h-accent-btn mt-5 flex h-12 w-full items-center justify-center rounded-2xl text-base font-extrabold transition active:scale-95"
             >
-              {editingId ? "Update Karein" : "Kharcha Save Karein"}
+              {editingId ? "Update Karein" : t.saveBtn}
             </button>
           </form>
         </div>
@@ -596,20 +602,20 @@ export function KharchaTab({
       {/* Monthly Budget Modal */}
       {isBudgetOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={() => setIsBudgetOpen(false)}
         >
           <form
             onSubmit={handleBudgetSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-t-3xl border border-slate-800 bg-slate-900 p-5 pb-7 shadow-2xl sm:rounded-3xl"
+            className="h-glass-modal h-animate-modal w-full max-w-md rounded-t-3xl p-5 pb-7 sm:rounded-3xl"
           >
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <h3 className="text-lg font-bold text-white">
-                  Mahine ka Budget Set Karein
+                <h3 className="text-lg font-bold text-[var(--h-text)]">
+                  {t.monthlyBudgetLabel}
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-[var(--h-muted)]">
                   Limit cross hone par warning dikhegi
                 </p>
               </div>
@@ -617,14 +623,14 @@ export function KharchaTab({
                 type="button"
                 onClick={() => setIsBudgetOpen(false)}
                 aria-label="Band karein"
-                className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-800 text-slate-300"
+                className="h-subtle flex h-10 w-10 items-center justify-center rounded-xl border text-[var(--h-text-2)]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             <div className="relative">
-              <IndianRupee className="absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-emerald-400" />
+              <IndianRupee className="absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--h-accent-text)]" />
               <input
                 type="number"
                 inputMode="decimal"
@@ -634,7 +640,7 @@ export function KharchaTab({
                 onChange={(e) => setBudgetInput(e.target.value)}
                 placeholder="Jaise: 15000"
                 autoFocus
-                className="w-full rounded-2xl border border-slate-700 bg-slate-950 py-3.5 pl-10 pr-4 text-2xl font-extrabold text-white placeholder-slate-600 focus:border-emerald-500 focus:outline-none"
+                className="h-input w-full rounded-2xl py-3.5 pl-10 pr-4 text-2xl font-extrabold focus:outline-none"
               />
             </div>
 
@@ -646,16 +652,21 @@ export function KharchaTab({
                     onSetBudget(null);
                     setIsBudgetOpen(false);
                   }}
-                  className="flex h-12 items-center justify-center rounded-2xl border border-rose-500/40 bg-rose-500/15 px-4 text-sm font-bold text-rose-300"
+                  style={{
+                    backgroundColor: "var(--h-danger-soft)",
+                    borderColor: "var(--h-danger-border)",
+                    color: "var(--h-danger-text)",
+                  }}
+                  className="flex h-12 items-center justify-center rounded-2xl border px-4 text-sm font-bold"
                 >
                   Budget Hatao
                 </button>
               )}
               <button
                 type="submit"
-                className="flex h-12 flex-1 items-center justify-center rounded-2xl bg-emerald-500 text-base font-extrabold text-slate-950 transition active:scale-95 hover:bg-emerald-400"
+                className="h-accent-btn flex h-12 flex-1 items-center justify-center rounded-2xl text-base font-extrabold transition active:scale-95"
               >
-                Budget Save Karein
+                {t.saveBtn}
               </button>
             </div>
           </form>

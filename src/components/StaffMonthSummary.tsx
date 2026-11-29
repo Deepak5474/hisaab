@@ -5,6 +5,7 @@ import { Calculator, FileText } from "lucide-react";
 import { computeAllStaffMonthSummaries } from "@/lib/attendance";
 import { formatDaysCount, formatINR } from "@/lib/format";
 import { getStrings } from "@/lib/i18n";
+import { getStatusThemeClasses } from "@/lib/themes";
 import type {
   HisaabData,
   StaffMonthSummary as StaffMonthSummaryData,
@@ -43,112 +44,130 @@ export function StaffMonthSummary({
     (item) => item.payableAmount !== null
   );
 
+  const pCls = getStatusThemeClasses("present", data.theme);
+  const hdCls = getStatusThemeClasses("half_day", data.theme);
+  const aCls = getStatusThemeClasses("absent", data.theme);
+  const lCls = getStatusThemeClasses("leave", data.theme);
+  const hCls = getStatusThemeClasses("holiday", data.theme);
+
   return (
     <div className="space-y-3">
       {/* Total Payable Hero Card */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
+      <div className="h-glass-surface p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+            <p className="text-xs font-medium uppercase tracking-wider text-[var(--h-muted)]">
               {t.totalPayableSalary}
             </p>
-            <p className="mt-1 text-3xl font-extrabold text-emerald-400">
+            <p className="mt-1 text-3xl font-extrabold text-[var(--h-accent-text)]">
               {hasAnyFinancials
                 ? formatINR(Math.round(totalPayable * 100) / 100)
                 : "—"}
             </p>
           </div>
-          <div className="rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-right">
-            <p className="text-xs font-bold text-white">{daysInMonth} din</p>
-            <p className="text-[10px] text-slate-400">{t.daysInMonth}</p>
+          <div className="h-subtle rounded-xl border px-3 py-1.5 text-right">
+            <p className="text-xs font-bold text-[var(--h-text)]">
+              {daysInMonth} din
+            </p>
+            <p className="text-[10px] text-[var(--h-muted)]">
+              {t.daysInMonth}
+            </p>
           </div>
         </div>
 
-        <div className="mt-3 flex items-start gap-2 rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-[11px] text-slate-400">
-          <Calculator className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+        <div className="h-subtle mt-3 flex items-start gap-2 rounded-xl border px-3 py-2 text-[11px] text-[var(--h-muted)]">
+          <Calculator className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--h-accent-text)]" />
           <span>{t.summaryFormulaHint(daysInMonth)}</span>
         </div>
       </div>
 
       {/* Staff Summary Table */}
-      <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/90">
+      <div className="h-glass-surface overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[600px] border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-800 bg-slate-900 text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                <th className="sticky left-0 z-10 bg-slate-900 px-3 py-3">
+              <tr className="border-b border-[var(--h-border)] text-[11px] font-bold uppercase tracking-wide text-[var(--h-muted)]">
+                <th
+                  style={{ backgroundColor: "var(--h-card-solid)" }}
+                  className="sticky left-0 z-10 px-3 py-3"
+                >
                   {t.slipStaff}
                 </th>
-                <th className="px-2 py-3 text-center text-emerald-400">P</th>
-                <th className="px-2 py-3 text-center text-amber-400">½</th>
-                <th className="px-2 py-3 text-center text-rose-400">A</th>
-                <th className="px-2 py-3 text-center text-sky-400">L</th>
-                <th className="px-2 py-3 text-center text-purple-400">H</th>
-                <th className="px-2 py-3 text-center text-white">Days</th>
-                <th className="px-2 py-3 text-right text-slate-300">
+                <th className={`px-2 py-3 text-center ${pCls.cellText}`}>P</th>
+                <th className={`px-2 py-3 text-center ${hdCls.cellText}`}>½</th>
+                <th className={`px-2 py-3 text-center ${aCls.cellText}`}>A</th>
+                <th className={`px-2 py-3 text-center ${lCls.cellText}`}>L</th>
+                <th className={`px-2 py-3 text-center ${hCls.cellText}`}>H</th>
+                <th className="px-2 py-3 text-center text-[var(--h-text)]">
+                  Days
+                </th>
+                <th className="px-2 py-3 text-right text-[var(--h-text-2)]">
                   {t.earnedCol}
                 </th>
-                <th className="px-2 py-3 text-right text-sky-300">
+                <th className="px-2 py-3 text-right text-[var(--h-info-text)]">
                   {t.otBonusCol}
                 </th>
-                <th className="px-2 py-3 text-right text-rose-300">
+                <th className="px-2 py-3 text-right text-[var(--h-danger-text)]">
                   {t.advanceCol}
                 </th>
-                <th className="px-3 py-3 text-right text-emerald-300">
+                <th className="px-3 py-3 text-right text-[var(--h-accent-text)]">
                   {t.payableCol}
                 </th>
                 <th className="px-2 py-3 text-center">Slip</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/80">
+            <tbody className="divide-y divide-[var(--h-border)]">
               {summaries.map((row) => (
                 <tr
                   key={row.staffId}
                   onClick={() => onSelectStaffCalendar(row.staffId)}
-                  className="cursor-pointer transition hover:bg-slate-800/50 active:bg-slate-800"
+                  className="cursor-pointer transition hover:opacity-90"
                 >
-                  <td className="sticky left-0 z-10 bg-slate-900/95 px-3 py-3">
-                    <p className="max-w-[105px] truncate font-bold text-white">
+                  <td
+                    style={{ backgroundColor: "var(--h-card-solid)" }}
+                    className="sticky left-0 z-10 px-3 py-3"
+                  >
+                    <p className="max-w-[105px] truncate font-bold text-[var(--h-text)]">
                       {row.staffName}
                     </p>
-                    <p className="text-[10px] text-slate-400">
+                    <p className="text-[10px] text-[var(--h-muted)]">
                       {row.monthlySalary !== null
                         ? `${formatINR(row.monthlySalary)}/mo`
                         : t.noSalarySet}
                     </p>
                   </td>
-                  <td className="px-2 py-3 text-center font-bold text-emerald-300">
+                  <td className={`px-2 py-3 text-center font-bold ${pCls.cellText}`}>
                     {row.present}
                   </td>
-                  <td className="px-2 py-3 text-center font-bold text-amber-300">
+                  <td className={`px-2 py-3 text-center font-bold ${hdCls.cellText}`}>
                     {row.halfDay}
                   </td>
-                  <td className="px-2 py-3 text-center font-bold text-rose-300">
+                  <td className={`px-2 py-3 text-center font-bold ${aCls.cellText}`}>
                     {row.absent}
                   </td>
-                  <td className="px-2 py-3 text-center font-bold text-sky-300">
+                  <td className={`px-2 py-3 text-center font-bold ${lCls.cellText}`}>
                     {row.leave}
                   </td>
-                  <td className="px-2 py-3 text-center font-bold text-purple-300">
+                  <td className={`px-2 py-3 text-center font-bold ${hCls.cellText}`}>
                     {row.holiday}
                   </td>
-                  <td className="px-2 py-3 text-center font-extrabold text-white">
+                  <td className="px-2 py-3 text-center font-extrabold text-[var(--h-text)]">
                     {formatDaysCount(row.workingDays)}
                   </td>
-                  <td className="px-2 py-3 text-right text-slate-300">
+                  <td className="px-2 py-3 text-right text-[var(--h-text-2)]">
                     {row.earnedSalary !== null
                       ? formatINR(row.earnedSalary)
                       : "—"}
                   </td>
-                  <td className="px-2 py-3 text-right text-sky-300">
+                  <td className="px-2 py-3 text-right text-[var(--h-info-text)]">
                     {row.overtimeTotal + row.bonusTotal > 0
                       ? `+${formatINR(row.overtimeTotal + row.bonusTotal)}`
                       : "—"}
                   </td>
-                  <td className="px-2 py-3 text-right text-rose-300">
+                  <td className="px-2 py-3 text-right text-[var(--h-danger-text)]">
                     {row.advanceTotal > 0 ? `-${formatINR(row.advanceTotal)}` : "—"}
                   </td>
-                  <td className="px-3 py-3 text-right font-extrabold text-emerald-400">
+                  <td className="px-3 py-3 text-right font-extrabold text-[var(--h-accent-text)]">
                     {row.payableAmount !== null
                       ? formatINR(row.payableAmount)
                       : "—"}
@@ -163,7 +182,7 @@ export function StaffMonthSummary({
                     <button
                       type="button"
                       aria-label={`Salary slip for ${row.staffName}`}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                      className="h-accent-pill inline-flex h-8 w-8 items-center justify-center rounded-lg"
                     >
                       <FileText className="h-3.5 w-3.5" />
                     </button>
@@ -175,7 +194,7 @@ export function StaffMonthSummary({
         </div>
       </div>
 
-      <p className="px-1 text-center text-[11px] text-slate-500">
+      <p className="px-1 text-center text-[11px] text-[var(--h-muted)]">
         {t.tapRowHint}
       </p>
 
@@ -184,6 +203,7 @@ export function StaffMonthSummary({
           ownerName={data.security?.ownerName ?? "Owner"}
           summary={slipSummary}
           language={data.language}
+          theme={data.theme}
           onClose={() => setSlipSummary(null)}
         />
       )}

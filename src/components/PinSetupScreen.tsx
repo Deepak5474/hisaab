@@ -94,7 +94,6 @@ export function PinSetupScreen({
         updatedAt: now,
       };
 
-      // Clear plaintext PIN inputs immediately
       setAppPin("");
       setAppPinConfirm("");
       setAdminPin("");
@@ -116,7 +115,7 @@ export function PinSetupScreen({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Ignore clipboard failures on restricted contexts
+      // Ignore clipboard failures
     }
   };
 
@@ -127,10 +126,10 @@ export function PinSetupScreen({
   };
 
   return (
-    <div className="min-h-dvh bg-slate-950 px-4 py-6 text-slate-100">
-      <div className="mx-auto max-w-md rounded-3xl border border-slate-800 bg-slate-900/90 p-5 shadow-2xl">
+    <div className="min-h-dvh px-4 py-6 text-[var(--h-text)]">
+      <div className="h-glass-surface h-animate-tab mx-auto max-w-md p-5">
         <div className="mb-5 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500 text-slate-950">
+          <div className="h-accent-btn flex h-11 w-11 items-center justify-center rounded-2xl">
             {step === "form" ? (
               <ShieldCheck className="h-6 w-6" />
             ) : (
@@ -138,12 +137,12 @@ export function PinSetupScreen({
             )}
           </div>
           <div>
-            <h1 className="text-lg font-extrabold text-white">
+            <h1 className="text-lg font-extrabold text-[var(--h-text)]">
               {step === "form"
                 ? "Hisaab Security Setup"
                 : "Apna Recovery Code Likhein"}
             </h1>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[var(--h-muted)]">
               {step === "form"
                 ? "App aur Admin lock set karein (100% offline)"
                 : "PIN bhoolne par sirf isi code se reset hoga"}
@@ -152,7 +151,7 @@ export function PinSetupScreen({
         </div>
 
         {hasExistingData && step === "form" && (
-          <div className="mb-4 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-200">
+          <div className="h-accent-pill mb-4 rounded-2xl px-3.5 py-2.5 text-xs font-medium">
             Aapka purana staff, attendance aur kharcha data bilkul safe hai.
             Setup ke baad wahi milega.
           </div>
@@ -163,7 +162,7 @@ export function PinSetupScreen({
             <div>
               <label
                 htmlFor="setup-owner-name"
-                className="mb-1.5 block text-xs font-semibold text-slate-300"
+                className="mb-1.5 block text-xs font-semibold text-[var(--h-text-2)]"
               >
                 Owner Name *
               </label>
@@ -178,16 +177,16 @@ export function PinSetupScreen({
                 placeholder="Jaise: Deepak Pradhan"
                 maxLength={60}
                 autoFocus
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-3 text-sm font-semibold text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+                className="h-input w-full rounded-xl px-3.5 py-3 text-sm font-semibold focus:outline-none"
               />
             </div>
 
-            <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-3.5 space-y-3">
+            <div className="h-subtle space-y-3 rounded-2xl border p-3.5">
               <div>
-                <p className="text-xs font-bold text-emerald-400">
+                <p className="text-xs font-bold text-[var(--h-accent-text)]">
                   1. App PIN (4 digits)
                 </p>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-[var(--h-muted)]">
                   App kholne aur aaj ki attendance ke liye
                 </p>
               </div>
@@ -195,7 +194,7 @@ export function PinSetupScreen({
                 <div>
                   <label
                     htmlFor="setup-app-pin"
-                    className="mb-1 block text-[11px] font-semibold text-slate-300"
+                    className="mb-1 block text-[11px] font-semibold text-[var(--h-text-2)]"
                   >
                     App PIN
                   </label>
@@ -210,13 +209,13 @@ export function PinSetupScreen({
                       setError("");
                     }}
                     placeholder="••••"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-center text-lg font-extrabold tracking-[0.4em] text-white placeholder-slate-600 focus:border-emerald-500 focus:outline-none"
+                    className="h-input w-full rounded-xl px-3 py-2.5 text-center text-lg font-extrabold tracking-[0.4em]"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="setup-app-pin-confirm"
-                    className="mb-1 block text-[11px] font-semibold text-slate-300"
+                    className="mb-1 block text-[11px] font-semibold text-[var(--h-text-2)]"
                   >
                     Dobara Daalein
                   </label>
@@ -233,18 +232,24 @@ export function PinSetupScreen({
                       setError("");
                     }}
                     placeholder="••••"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-center text-lg font-extrabold tracking-[0.4em] text-white placeholder-slate-600 focus:border-emerald-500 focus:outline-none"
+                    className="h-input w-full rounded-xl px-3 py-2.5 text-center text-lg font-extrabold tracking-[0.4em]"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-amber-500/30 bg-amber-950/15 p-3.5 space-y-3">
+            <div
+              style={{
+                backgroundColor: "var(--h-warn-soft)",
+                borderColor: "var(--h-warn-border)",
+              }}
+              className="space-y-3 rounded-2xl border p-3.5"
+            >
               <div>
-                <p className="text-xs font-bold text-amber-300">
+                <p className="text-xs font-bold text-[var(--h-warn-text)]">
                   2. Admin PIN (Alag 4 digits)
                 </p>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-[var(--h-muted)]">
                   Past date edit, delete, import aur Clear All ke liye (App PIN
                   se alag hona zaroori hai)
                 </p>
@@ -253,7 +258,7 @@ export function PinSetupScreen({
                 <div>
                   <label
                     htmlFor="setup-admin-pin"
-                    className="mb-1 block text-[11px] font-semibold text-slate-300"
+                    className="mb-1 block text-[11px] font-semibold text-[var(--h-text-2)]"
                   >
                     Admin PIN
                   </label>
@@ -268,13 +273,13 @@ export function PinSetupScreen({
                       setError("");
                     }}
                     placeholder="••••"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-center text-lg font-extrabold tracking-[0.4em] text-white placeholder-slate-600 focus:border-amber-400 focus:outline-none"
+                    className="h-input w-full rounded-xl px-3 py-2.5 text-center text-lg font-extrabold tracking-[0.4em]"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="setup-admin-pin-confirm"
-                    className="mb-1 block text-[11px] font-semibold text-slate-300"
+                    className="mb-1 block text-[11px] font-semibold text-[var(--h-text-2)]"
                   >
                     Dobara Daalein
                   </label>
@@ -291,14 +296,21 @@ export function PinSetupScreen({
                       setError("");
                     }}
                     placeholder="••••"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-center text-lg font-extrabold tracking-[0.4em] text-white placeholder-slate-600 focus:border-amber-400 focus:outline-none"
+                    className="h-input w-full rounded-xl px-3 py-2.5 text-center text-lg font-extrabold tracking-[0.4em]"
                   />
                 </div>
               </div>
             </div>
 
             {error && (
-              <p className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-300">
+              <p
+                style={{
+                  backgroundColor: "var(--h-danger-soft)",
+                  borderColor: "var(--h-danger-border)",
+                  color: "var(--h-danger-text)",
+                }}
+                className="rounded-xl border px-3 py-2 text-xs font-semibold"
+              >
                 {error}
               </p>
             )}
@@ -306,30 +318,36 @@ export function PinSetupScreen({
             <button
               type="submit"
               disabled={isHashing}
-              className="flex h-12 w-full items-center justify-center rounded-2xl bg-emerald-500 text-base font-extrabold text-slate-950 shadow-lg shadow-emerald-950/50 transition active:scale-[0.98] hover:bg-emerald-400 disabled:opacity-50"
+              className="h-accent-btn flex h-12 w-full items-center justify-center rounded-2xl text-base font-extrabold transition active:scale-[0.98] disabled:opacity-50"
             >
               {isHashing ? "PIN Save Ho Raha Hai..." : "Aage Badhein"}
             </button>
           </form>
         ) : (
           <div className="space-y-4">
-            <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-center">
-              <p className="text-xs font-semibold text-amber-200">
+            <div
+              style={{
+                backgroundColor: "var(--h-warn-soft)",
+                borderColor: "var(--h-warn-border)",
+              }}
+              className="rounded-2xl border p-4 text-center"
+            >
+              <p className="text-xs font-semibold text-[var(--h-warn-text)]">
                 Ye 8-character recovery code sirf ek baar dikh raha hai. Ise
                 diary ya safe jagah likh lein!
               </p>
               <div className="mt-3 flex items-center justify-center gap-2">
-                <span className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 font-mono text-2xl font-black tracking-widest text-emerald-400">
+                <span className="h-input rounded-xl px-4 py-2.5 font-mono text-2xl font-black tracking-widest text-[var(--h-accent-text)]">
                   {formatRecoveryCode(recoveryCodePlain)}
                 </span>
                 <button
                   type="button"
                   onClick={handleCopyCode}
                   aria-label="Recovery code copy karein"
-                  className="flex h-12 w-12 items-center justify-center rounded-xl border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
+                  className="h-subtle flex h-12 w-12 items-center justify-center rounded-xl border text-[var(--h-text)]"
                 >
                   {copied ? (
-                    <Check className="h-5 w-5 text-emerald-400" />
+                    <Check className="h-5 w-5 text-[var(--h-accent-text)]" />
                   ) : (
                     <Copy className="h-5 w-5" />
                   )}
@@ -337,14 +355,14 @@ export function PinSetupScreen({
               </div>
             </div>
 
-            <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-slate-800 bg-slate-950/70 p-3.5">
+            <label className="h-subtle flex cursor-pointer items-center gap-3 rounded-2xl border p-3.5">
               <input
                 type="checkbox"
                 checked={acknowledged}
                 onChange={(e) => setAcknowledged(e.target.checked)}
-                className="h-5 w-5 rounded border-slate-600 bg-slate-900 accent-emerald-500"
+                className="h-5 w-5 rounded accent-[var(--h-accent)]"
               />
-              <span className="text-sm font-bold text-slate-100">
+              <span className="text-sm font-bold text-[var(--h-text)]">
                 Maine code likh liya
               </span>
             </label>
@@ -353,7 +371,7 @@ export function PinSetupScreen({
               type="button"
               disabled={!acknowledged}
               onClick={handleFinish}
-              className="flex h-12 w-full items-center justify-center rounded-2xl bg-emerald-500 text-base font-extrabold text-slate-950 shadow-lg shadow-emerald-950/50 transition active:scale-[0.98] hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
+              className="h-accent-btn flex h-12 w-full items-center justify-center rounded-2xl text-base font-extrabold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
             >
               Hisaab Shuru Karein
             </button>

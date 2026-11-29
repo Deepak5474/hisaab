@@ -19,9 +19,11 @@ import {
   loadHisaabData,
   saveHisaabData,
 } from "@/lib/storage";
+import { THEME_MAP } from "@/lib/themes";
 import {
   AppLanguage,
   AppTab,
+  AppTheme,
   AttendanceChangeLogEntry,
   AttendanceStatus,
   ExpenseCategory,
@@ -44,6 +46,15 @@ function generateId(prefix: string): string {
     return `${prefix}-${crypto.randomUUID()}`;
   }
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function applyThemeToDocument(theme: AppTheme): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.setAttribute("data-theme", theme);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute("content", THEME_MAP[theme].themeColor);
+  }
 }
 
 export function HisaabApp() {
@@ -72,6 +83,7 @@ export function HisaabApp() {
   useEffect(() => {
     const loaded = loadHisaabData();
     setData(loaded);
+    applyThemeToDocument(loaded.theme);
     setSelectedStaffId((prev) =>
       loaded.staff.some((s) => s.id === prev)
         ? prev
@@ -91,6 +103,12 @@ export function HisaabApp() {
       window.removeEventListener("offline", updateOnlineStatus);
     };
   }, []);
+
+  useEffect(() => {
+    if (hydrated) {
+      applyThemeToDocument(data.theme);
+    }
+  }, [data.theme, hydrated]);
 
   useEffect(() => {
     if (!data.security) return;
@@ -387,7 +405,6 @@ export function HisaabApp() {
     const amount = Math.round(payload.hours * payload.ratePerHour * 100) / 100;
     updateData((prev) => ({
       ...prev,
-      // Save overtime rate per staff member
       staff: prev.staff.map((m) =>
         m.id === payload.staffId
           ? { ...m, overtimeRate: payload.ratePerHour, updatedAt: now }
@@ -512,6 +529,7 @@ export function HisaabApp() {
   const handleImportData = (nextData: HisaabData) => {
     saveHisaabData(nextData);
     setData(nextData);
+    applyThemeToDocument(nextData.theme);
     setSelectedStaffId(nextData.staff[0]?.id ?? DEFAULT_MAIN_STAFF_ID);
   };
 
@@ -519,6 +537,7 @@ export function HisaabApp() {
     clearHisaabData();
     const fresh = EMPTY_HISAAB_DATA;
     setData(fresh);
+    applyThemeToDocument(fresh.theme);
     setSelectedStaffId(fresh.staff[0]?.id ?? DEFAULT_MAIN_STAFF_ID);
     setAdminUnlockedUntil(null);
     setIsAppLocked(false);
@@ -545,6 +564,14 @@ export function HisaabApp() {
     }));
   };
 
+  const handleSetTheme = (theme: AppTheme) => {
+    applyThemeToDocument(theme);
+    updateData((prev) => ({
+      ...prev,
+      theme,
+    }));
+  };
+
   const todayKey = getTodayKey();
   const unmarkedTodayCount = useMemo(() => {
     return data.staff.filter(
@@ -556,11 +583,11 @@ export function HisaabApp() {
 
   if (!hydrated) {
     return (
-      <div className="min-h-dvh bg-slate-950 px-4 py-8">
+      <div className="min-h-dvh px-4 py-8">
         <div className="mx-auto max-w-md space-y-3">
-          <div className="h-20 animate-pulse rounded-2xl bg-slate-900" />
-          <div className="h-14 animate-pulse rounded-2xl bg-slate-900" />
-          <div className="h-64 animate-pulse rounded-2xl bg-slate-900" />
+          <div className="h-glass-surface h-20 animate-pulse" />
+          <div className="h-glass-surface h-14 animate-pulse" />
+          <div className="h-glass-surface h-64 animate-pulse" />
         </div>
       </div>
     );
@@ -621,32 +648,39 @@ export function HisaabApp() {
   };
 
   return (
-    <div className="min-h-dvh bg-slate-950 text-slate-100">
-      <div className="mx-auto flex min-h-dvh max-w-md flex-col border-x border-slate-900/80 bg-slate-950">
+    <div className="min-h-dvh text-[var(--h-text)]">
+      <div className="h-shell mx-auto flex min-h-dvh max-w-md flex-col border-x">
         {/* Top App Header */}
-        <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/90 px-4 py-3 backdrop-blur-md">
+        <header className="h-glass-bar sticky top-0 z-30 border-b px-4 py-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500 text-lg font-black text-slate-950 shadow-sm shadow-emerald-950">
+              <div className="h-accent-btn flex h-9 w-9 items-center justify-center rounded-xl text-lg font-black shadow-sm">
                 ₹
               </div>
               <div>
-                <h1 className="text-lg font-extrabold leading-tight tracking-tight text-white">
+                <h1 className="text-lg font-extrabold leading-tight tracking-tight text-[var(--h-text)]">
                   {tabMeta[activeTab].title}
                 </h1>
-                <p className="text-[11px] font-medium text-slate-400">
+                <p className="text-[11px] font-medium text-[var(--h-muted)]">
                   {tabMeta[activeTab].subtitle}
                 </p>
               </div>
             </div>
 
             {isOffline ? (
-              <span className="flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-300">
+              <span
+                style={{
+                  backgroundColor: "var(--h-warn-soft)",
+                  borderColor: "var(--h-warn-border)",
+                  color: "var(--h-warn-text)",
+                }}
+                className="flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold"
+              >
                 <WifiOff className="h-3 w-3" />
                 {t.offlineBadge}
               </span>
             ) : (
-              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
+              <span className="h-accent-pill rounded-full px-2.5 py-1 text-[11px] font-semibold">
                 {t.localSavedBadge}
               </span>
             )}
@@ -655,13 +689,19 @@ export function HisaabApp() {
 
         {/* Scrollable Content */}
         <main className="flex-1 px-4 pb-24 pt-4">
-          {/* Daily Reminder In-App Banner if today's attendance isn't marked for all staff */}
           {unmarkedTodayCount > 0 &&
             !(activeTab === "attendance" && attendanceSubView === "haziri") && (
-              <div className="mb-4 flex items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2.5">
+              <div
+                style={{
+                  backgroundColor: "var(--h-warn-soft)",
+                  borderColor: "var(--h-warn-border)",
+                  color: "var(--h-warn-text)",
+                }}
+                className="mb-4 flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5"
+              >
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <BellRing className="h-4 w-4 shrink-0 text-amber-300" />
-                  <p className="truncate text-xs font-bold text-amber-100">
+                  <BellRing className="h-4 w-4 shrink-0" />
+                  <p className="truncate text-xs font-bold">
                     {t.reminderBannerPending(unmarkedTodayCount)}
                   </p>
                 </div>
@@ -671,93 +711,97 @@ export function HisaabApp() {
                     setActiveTab("attendance");
                     setAttendanceSubView("haziri");
                   }}
-                  className="shrink-0 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-extrabold text-slate-950 transition active:scale-95"
+                  className="h-accent-btn shrink-0 rounded-xl px-3 py-1.5 text-xs font-extrabold transition active:scale-95"
                 >
                   {t.reminderBannerAction}
                 </button>
               </div>
             )}
 
-          {activeTab === "attendance" && (
-            <AttendanceTab
-              data={data}
-              selectedStaffId={selectedStaffId}
-              onSelectStaff={setSelectedStaffId}
-              subView={attendanceSubView}
-              onChangeSubView={setAttendanceSubView}
-              onSaveDay={handleSaveAttendance}
-              onDeleteDay={handleDeleteAttendance}
-              isAdminUnlocked={isAdminUnlocked}
-              adminSecondsLeft={adminSecondsLeft}
-              onRequireAdmin={handleRequireAdmin}
-              onLockAdminNow={() => setAdminUnlockedUntil(null)}
-            />
-          )}
+          <div key={activeTab} className="h-animate-tab">
+            {activeTab === "attendance" && (
+              <AttendanceTab
+                data={data}
+                selectedStaffId={selectedStaffId}
+                onSelectStaff={setSelectedStaffId}
+                subView={attendanceSubView}
+                onChangeSubView={setAttendanceSubView}
+                onSaveDay={handleSaveAttendance}
+                onDeleteDay={handleDeleteAttendance}
+                isAdminUnlocked={isAdminUnlocked}
+                adminSecondsLeft={adminSecondsLeft}
+                onRequireAdmin={handleRequireAdmin}
+                onLockAdminNow={() => setAdminUnlockedUntil(null)}
+              />
+            )}
 
-          {activeTab === "staff" && (
-            <StaffTab
-              ownerName={data.security.ownerName}
-              staff={data.staff}
-              staffAttendance={data.staffAttendance}
-              advances={data.advances}
-              overtimeEntries={data.overtimeEntries}
-              bonusEntries={data.bonusEntries}
-              language={data.language}
-              onAddStaff={handleAddStaff}
-              onUpdateStaff={handleUpdateStaff}
-              onDeleteStaff={handleDeleteStaff}
-              onViewStaffCalendar={(staffId) => {
-                setSelectedStaffId(staffId);
-                setAttendanceSubView("calendar");
-                setActiveTab("attendance");
-              }}
-              onAddAdvance={handleAddAdvance}
-              onDeleteAdvance={handleDeleteAdvance}
-              onAddOvertime={handleAddOvertime}
-              onDeleteOvertime={handleDeleteOvertime}
-              onAddBonus={handleAddBonus}
-              onDeleteBonus={handleDeleteBonus}
-              onRequireAdmin={handleRequireAdmin}
-            />
-          )}
+            {activeTab === "staff" && (
+              <StaffTab
+                ownerName={data.security.ownerName}
+                staff={data.staff}
+                staffAttendance={data.staffAttendance}
+                advances={data.advances}
+                overtimeEntries={data.overtimeEntries}
+                bonusEntries={data.bonusEntries}
+                language={data.language}
+                theme={data.theme}
+                onAddStaff={handleAddStaff}
+                onUpdateStaff={handleUpdateStaff}
+                onDeleteStaff={handleDeleteStaff}
+                onViewStaffCalendar={(staffId) => {
+                  setSelectedStaffId(staffId);
+                  setAttendanceSubView("calendar");
+                  setActiveTab("attendance");
+                }}
+                onAddAdvance={handleAddAdvance}
+                onDeleteAdvance={handleDeleteAdvance}
+                onAddOvertime={handleAddOvertime}
+                onDeleteOvertime={handleDeleteOvertime}
+                onAddBonus={handleAddBonus}
+                onDeleteBonus={handleDeleteBonus}
+                onRequireAdmin={handleRequireAdmin}
+              />
+            )}
 
-          {activeTab === "kharcha" && (
-            <KharchaTab
-              expenses={data.expenses}
-              monthlyBudget={data.monthlyBudget}
-              language={data.language}
-              onAddExpense={handleAddExpense}
-              onUpdateExpense={handleUpdateExpense}
-              onDeleteExpense={handleDeleteExpense}
-              onSetBudget={handleSetBudget}
-              onRequireAdmin={handleRequireAdmin}
-            />
-          )}
+            {activeTab === "kharcha" && (
+              <KharchaTab
+                expenses={data.expenses}
+                monthlyBudget={data.monthlyBudget}
+                language={data.language}
+                onAddExpense={handleAddExpense}
+                onUpdateExpense={handleUpdateExpense}
+                onDeleteExpense={handleDeleteExpense}
+                onSetBudget={handleSetBudget}
+                onRequireAdmin={handleRequireAdmin}
+              />
+            )}
 
-          {activeTab === "settings" && (
-            <SettingsTab
-              data={data}
-              onImportData={handleImportData}
-              onClearAll={handleClearAll}
-              onUpdateSecurity={handleUpdateSecurity}
-              onSetLanguage={handleSetLanguage}
-              onSetReminderTime={handleSetReminderTime}
-              onRequireAdmin={handleRequireAdmin}
-              isAdminUnlocked={isAdminUnlocked}
-              adminSecondsLeft={adminSecondsLeft}
-              onLockAdminNow={() => setAdminUnlockedUntil(null)}
-              onLockAppNow={() => {
-                setAdminUnlockedUntil(null);
-                setIsAppLocked(true);
-              }}
-            />
-          )}
+            {activeTab === "settings" && (
+              <SettingsTab
+                data={data}
+                onImportData={handleImportData}
+                onClearAll={handleClearAll}
+                onUpdateSecurity={handleUpdateSecurity}
+                onSetLanguage={handleSetLanguage}
+                onSetReminderTime={handleSetReminderTime}
+                onSetTheme={handleSetTheme}
+                onRequireAdmin={handleRequireAdmin}
+                isAdminUnlocked={isAdminUnlocked}
+                adminSecondsLeft={adminSecondsLeft}
+                onLockAdminNow={() => setAdminUnlockedUntil(null)}
+                onLockAppNow={() => {
+                  setAdminUnlockedUntil(null);
+                  setIsAppLocked(true);
+                }}
+              />
+            )}
+          </div>
         </main>
 
         {/* Bottom Navigation Bar */}
         <nav
           aria-label="Main navigation"
-          className="fixed bottom-0 left-1/2 z-40 w-full max-w-md -translate-x-1/2 border-t border-slate-800 bg-slate-950/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
+          className="h-glass-bar fixed bottom-0 left-1/2 z-40 w-full max-w-md -translate-x-1/2 border-t px-2 pb-[env(safe-area-inset-bottom)]"
         >
           <div className="grid grid-cols-4 gap-1 py-1.5">
             <button
@@ -765,8 +809,8 @@ export function HisaabApp() {
               onClick={() => setActiveTab("attendance")}
               className={`flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-2xl transition active:scale-95 ${
                 activeTab === "attendance"
-                  ? "bg-emerald-500/15 text-emerald-400"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "h-accent-pill"
+                  : "text-[var(--h-muted)] hover:text-[var(--h-text)]"
               }`}
             >
               <CalendarDays className="h-5 w-5" />
@@ -778,8 +822,8 @@ export function HisaabApp() {
               onClick={() => setActiveTab("staff")}
               className={`flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-2xl transition active:scale-95 ${
                 activeTab === "staff"
-                  ? "bg-emerald-500/15 text-emerald-400"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "h-accent-pill"
+                  : "text-[var(--h-muted)] hover:text-[var(--h-text)]"
               }`}
             >
               <Users className="h-5 w-5" />
@@ -791,8 +835,8 @@ export function HisaabApp() {
               onClick={() => setActiveTab("kharcha")}
               className={`flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-2xl transition active:scale-95 ${
                 activeTab === "kharcha"
-                  ? "bg-emerald-500/15 text-emerald-400"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "h-accent-pill"
+                  : "text-[var(--h-muted)] hover:text-[var(--h-text)]"
               }`}
             >
               <IndianRupee className="h-5 w-5" />
@@ -804,8 +848,8 @@ export function HisaabApp() {
               onClick={() => setActiveTab("settings")}
               className={`flex min-h-[56px] flex-col items-center justify-center gap-1 rounded-2xl transition active:scale-95 ${
                 activeTab === "settings"
-                  ? "bg-emerald-500/15 text-emerald-400"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "h-accent-pill"
+                  : "text-[var(--h-muted)] hover:text-[var(--h-text)]"
               }`}
             >
               <Settings className="h-5 w-5" />

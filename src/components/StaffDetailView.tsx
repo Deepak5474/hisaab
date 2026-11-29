@@ -26,6 +26,7 @@ import { getStrings } from "@/lib/i18n";
 import {
   AdvanceRecord,
   AppLanguage,
+  AppTheme,
   AttendanceRecord,
   BonusRecord,
   OvertimeRecord,
@@ -42,6 +43,7 @@ interface StaffDetailViewProps {
   overtimeEntries: OvertimeRecord[];
   bonusEntries: BonusRecord[];
   language: AppLanguage;
+  theme: AppTheme;
   onBack: () => void;
   onViewCalendar: () => void;
   onAddAdvance: (payload: {
@@ -77,6 +79,7 @@ export function StaffDetailView({
   overtimeEntries,
   bonusEntries,
   language,
+  theme,
   onBack,
   onViewCalendar,
   onAddAdvance,
@@ -98,7 +101,6 @@ export function StaffDetailView({
   >(null);
   const [showSlipModal, setShowSlipModal] = useState(false);
 
-  // Advance / Bonus / Overtime form state
   const [amountInput, setAmountInput] = useState("");
   const [hoursInput, setHoursInput] = useState("");
   const [rateInput, setRateInput] = useState("");
@@ -236,21 +238,21 @@ export function StaffDetailView({
   return (
     <div className="space-y-4">
       {/* Top Staff Header */}
-      <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/90 p-3.5">
+      <div className="h-glass-surface flex items-center justify-between gap-2 p-3.5">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={onBack}
             aria-label={t.backToStaffList}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-800 text-slate-200"
+            className="h-subtle flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-[var(--h-text)]"
           >
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div className="min-w-0">
-            <h2 className="truncate text-base font-extrabold text-white">
+            <h2 className="truncate text-base font-extrabold text-[var(--h-text)]">
               {member.name}
             </h2>
-            <div className="flex flex-wrap items-center gap-x-2.5 text-xs text-slate-400">
+            <div className="flex flex-wrap items-center gap-x-2.5 text-xs text-[var(--h-muted)]">
               {member.mobile && (
                 <span className="flex items-center gap-1">
                   <Phone className="h-3 w-3" />
@@ -263,7 +265,7 @@ export function StaffDetailView({
                   : t.noSalarySet}
               </span>
               {member.overtimeRate ? (
-                <span className="text-sky-400">
+                <span className="text-[var(--h-info-text)]">
                   OT: {formatINR(member.overtimeRate)}/hr
                 </span>
               ) : null}
@@ -274,7 +276,7 @@ export function StaffDetailView({
         <button
           type="button"
           onClick={onViewCalendar}
-          className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 text-xs font-bold text-emerald-400"
+          className="h-subtle flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold text-[var(--h-accent-text)]"
         >
           <CalendarDays className="h-4 w-4" />
           {t.viewCalendar}
@@ -294,53 +296,63 @@ export function StaffDetailView({
         <button
           type="button"
           onClick={() => openModal("advance")}
-          className="flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-2xl border border-rose-500/40 bg-rose-500/15 px-2 py-2 text-xs font-extrabold text-rose-200 transition active:scale-95"
+          style={{
+            backgroundColor: "var(--h-danger-soft)",
+            borderColor: "var(--h-danger-border)",
+            color: "var(--h-danger-text)",
+          }}
+          className="flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-2xl border px-2 py-2 text-xs font-extrabold transition active:scale-95"
         >
-          <HandCoins className="h-4 w-4 text-rose-400" />
+          <HandCoins className="h-4 w-4" />
           <span>{t.advanceGivenBtn}</span>
         </button>
 
         <button
           type="button"
           onClick={() => openModal("overtime")}
-          className="flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-2xl border border-sky-500/40 bg-sky-500/15 px-2 py-2 text-xs font-extrabold text-sky-200 transition active:scale-95"
+          style={{
+            backgroundColor: "var(--h-info-soft)",
+            borderColor: "var(--h-info-border)",
+            color: "var(--h-info-text)",
+          }}
+          className="flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-2xl border px-2 py-2 text-xs font-extrabold transition active:scale-95"
         >
-          <Clock className="h-4 w-4 text-sky-400" />
+          <Clock className="h-4 w-4" />
           <span>{t.addOvertimeBtn}</span>
         </button>
 
         <button
           type="button"
           onClick={() => openModal("bonus")}
-          className="flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-2xl border border-emerald-500/40 bg-emerald-500/15 px-2 py-2 text-xs font-extrabold text-emerald-200 transition active:scale-95"
+          className="h-accent-pill flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2 text-xs font-extrabold transition active:scale-95"
         >
-          <Gift className="h-4 w-4 text-emerald-400" />
+          <Gift className="h-4 w-4" />
           <span>{t.addBonusBtn}</span>
         </button>
       </div>
 
       {/* Month Salary & Settlement Summary */}
-      <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
+      <div className="h-glass-surface space-y-3 p-4">
         <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="rounded-xl bg-slate-950/70 p-2.5">
-            <p className="text-slate-400">{t.slipEarnedSalary}</p>
-            <p className="mt-0.5 text-base font-extrabold text-white">
+          <div className="h-subtle rounded-xl border p-2.5">
+            <p className="text-[var(--h-muted)]">{t.slipEarnedSalary}</p>
+            <p className="mt-0.5 text-base font-extrabold text-[var(--h-text)]">
               {summary.earnedSalary !== null
                 ? formatINR(summary.earnedSalary)
                 : "—"}
             </p>
-            <p className="text-[10px] text-slate-500">
+            <p className="text-[10px] text-[var(--h-muted)]">
               {formatDaysCount(summary.workingDays)} / {summary.daysInMonth} din
             </p>
           </div>
-          <div className="rounded-xl bg-slate-950/70 p-2.5">
-            <p className="text-slate-400">{t.slipFinalPayable}</p>
-            <p className="mt-0.5 text-lg font-black text-emerald-400">
+          <div className="h-subtle rounded-xl border p-2.5">
+            <p className="text-[var(--h-muted)]">{t.slipFinalPayable}</p>
+            <p className="mt-0.5 text-lg font-black text-[var(--h-accent-text)]">
               {summary.payableAmount !== null
                 ? formatINR(summary.payableAmount)
                 : "—"}
             </p>
-            <p className="text-[10px] text-slate-400">
+            <p className="text-[10px] text-[var(--h-muted)]">
               OT +{formatINR(summary.overtimeTotal)} • Bonus +
               {formatINR(summary.bonusTotal)} • Adv −
               {formatINR(summary.advanceTotal)}
@@ -351,45 +363,47 @@ export function StaffDetailView({
         <button
           type="button"
           onClick={() => setShowSlipModal(true)}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-sm font-extrabold text-slate-950 shadow-lg shadow-emerald-950/50 transition active:scale-[0.98] hover:bg-emerald-400"
+          className="h-accent-btn flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-extrabold transition active:scale-[0.98]"
         >
           <FileText className="h-4 w-4" />
           {t.salarySlipBtn}
         </button>
       </div>
 
-      {/* Overtime & Bonus List for Selected Month */}
-      <div className="space-y-2.5 rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
+      {/* Overtime & Bonus List */}
+      <div className="h-glass-surface space-y-2.5 p-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-white">
+          <h3 className="text-sm font-bold text-[var(--h-text)]">
             {t.overtimeBonusTitle}
           </h3>
-          <span className="text-xs font-bold text-sky-400">
+          <span className="text-xs font-bold text-[var(--h-info-text)]">
             +{formatINR(summary.overtimeTotal + summary.bonusTotal)}
           </span>
         </div>
 
         {monthOvertime.length === 0 && monthBonuses.length === 0 ? (
-          <p className="py-2 text-xs text-slate-500">{t.noOtBonusEntries}</p>
+          <p className="py-2 text-xs text-[var(--h-muted)]">
+            {t.noOtBonusEntries}
+          </p>
         ) : (
-          <div className="divide-y divide-slate-800">
+          <div className="divide-y divide-[var(--h-border)]">
             {monthOvertime.map((ot) => (
               <div
                 key={ot.id}
                 className="flex items-center justify-between gap-2 py-2.5 text-xs"
               >
                 <div className="min-w-0">
-                  <p className="font-bold text-sky-300">
+                  <p className="font-bold text-[var(--h-info-text)]">
                     Overtime • {formatDaysCount(ot.hours)} hr ×{" "}
                     {formatINR(ot.ratePerHour)}
                   </p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-[var(--h-muted)]">
                     {formatFriendlyDate(ot.date)}
                     {ot.note ? ` • ${ot.note}` : ""}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <span className="font-extrabold text-white">
+                  <span className="font-extrabold text-[var(--h-text)]">
                     +{formatINR(ot.amount)}
                   </span>
                   <button
@@ -400,7 +414,12 @@ export function StaffDetailView({
                         () => onDeleteOvertime(ot.id)
                       )
                     }
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-400"
+                    style={{
+                      backgroundColor: "var(--h-danger-soft)",
+                      borderColor: "var(--h-danger-border)",
+                      color: "var(--h-danger-text)",
+                    }}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -414,14 +433,14 @@ export function StaffDetailView({
                 className="flex items-center justify-between gap-2 py-2.5 text-xs"
               >
                 <div className="min-w-0">
-                  <p className="font-bold text-emerald-300">Bonus</p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="font-bold text-[var(--h-accent-text)]">Bonus</p>
+                  <p className="text-[11px] text-[var(--h-muted)]">
                     {formatFriendlyDate(bon.date)}
                     {bon.note ? ` • ${bon.note}` : ""}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <span className="font-extrabold text-white">
+                  <span className="font-extrabold text-[var(--h-text)]">
                     +{formatINR(bon.amount)}
                   </span>
                   <button
@@ -432,7 +451,12 @@ export function StaffDetailView({
                         () => onDeleteBonus(bon.id)
                       )
                     }
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-400"
+                    style={{
+                      backgroundColor: "var(--h-danger-soft)",
+                      borderColor: "var(--h-danger-border)",
+                      color: "var(--h-danger-text)",
+                    }}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -443,24 +467,28 @@ export function StaffDetailView({
         )}
       </div>
 
-      {/* Advance / Udhaar Section (Month Total + Full History) */}
-      <div className="space-y-2.5 rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+      {/* Advance / Udhaar Section */}
+      <div className="h-glass-surface space-y-2.5 p-4">
+        <div className="flex items-center justify-between border-b border-[var(--h-border)] pb-2.5">
           <div>
-            <h3 className="text-sm font-bold text-white">
+            <h3 className="text-sm font-bold text-[var(--h-text)]">
               {t.advanceHistoryTitle}
             </h3>
-            <p className="text-[11px] text-slate-400">{t.monthAdvanceTotal}</p>
+            <p className="text-[11px] text-[var(--h-muted)]">
+              {t.monthAdvanceTotal}
+            </p>
           </div>
-          <span className="text-lg font-extrabold text-rose-400">
+          <span className="text-lg font-extrabold text-[var(--h-danger-text)]">
             {formatINR(summary.advanceTotal)}
           </span>
         </div>
 
         {staffAdvancesAll.length === 0 ? (
-          <p className="py-2 text-xs text-slate-500">{t.noAdvanceHistory}</p>
+          <p className="py-2 text-xs text-[var(--h-muted)]">
+            {t.noAdvanceHistory}
+          </p>
         ) : (
-          <div className="divide-y divide-slate-800">
+          <div className="divide-y divide-[var(--h-border)]">
             {staffAdvancesAll.map((adv) => {
               const isSelectedMonth = adv.date.startsWith(monthKey);
               return (
@@ -470,24 +498,30 @@ export function StaffDetailView({
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-white">
+                      <span className="font-bold text-[var(--h-text)]">
                         {formatFriendlyDate(adv.date)} ({adv.date})
                       </span>
                       {isSelectedMonth && (
-                        <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-300">
+                        <span
+                          style={{
+                            backgroundColor: "var(--h-danger-soft)",
+                            color: "var(--h-danger-text)",
+                          }}
+                          className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                        >
                           {monthKey}
                         </span>
                       )}
                     </div>
                     {adv.note && (
-                      <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                      <p className="mt-0.5 truncate text-[11px] text-[var(--h-muted)]">
                         {adv.note}
                       </p>
                     )}
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
-                    <span className="font-extrabold text-rose-300">
+                    <span className="font-extrabold text-[var(--h-danger-text)]">
                       {formatINR(adv.amount)}
                     </span>
                     <button
@@ -499,7 +533,12 @@ export function StaffDetailView({
                         )
                       }
                       aria-label="Delete advance"
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-400"
+                      style={{
+                        backgroundColor: "var(--h-danger-soft)",
+                        borderColor: "var(--h-danger-border)",
+                        color: "var(--h-danger-text)",
+                      }}
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -514,20 +553,20 @@ export function StaffDetailView({
       {/* Add Advance / Overtime / Bonus Modal */}
       {modalType && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={() => setModalType(null)}
         >
           <form
             onSubmit={handleSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-t-3xl border border-slate-800 bg-slate-900 p-5 pb-7 shadow-2xl sm:rounded-3xl"
+            className="h-glass-modal h-animate-modal w-full max-w-md rounded-t-3xl p-5 pb-7 sm:rounded-3xl"
           >
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <p className="text-xs font-semibold text-emerald-400">
+                <p className="text-xs font-semibold text-[var(--h-accent-text)]">
                   {member.name}
                 </p>
-                <h3 className="text-lg font-bold text-white">
+                <h3 className="text-lg font-bold text-[var(--h-text)]">
                   {modalType === "advance"
                     ? t.advanceGivenBtn
                     : modalType === "overtime"
@@ -538,7 +577,7 @@ export function StaffDetailView({
               <button
                 type="button"
                 onClick={() => setModalType(null)}
-                className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-800 text-slate-300"
+                className="h-subtle flex h-10 w-10 items-center justify-center rounded-xl border text-[var(--h-text-2)]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -548,7 +587,7 @@ export function StaffDetailView({
               <div className="space-y-3">
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-300">
+                    <label className="mb-1 block text-xs font-semibold text-[var(--h-text-2)]">
                       {t.hoursLabel}
                     </label>
                     <input
@@ -563,11 +602,11 @@ export function StaffDetailView({
                       }}
                       placeholder="2.5"
                       autoFocus
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-lg font-extrabold text-white"
+                      className="h-input w-full rounded-xl px-3 py-3 text-lg font-extrabold"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-300">
+                    <label className="mb-1 block text-xs font-semibold text-[var(--h-text-2)]">
                       {t.ratePerHourLabel}
                     </label>
                     <input
@@ -581,23 +620,30 @@ export function StaffDetailView({
                         setFormError("");
                       }}
                       placeholder="100"
-                      className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-lg font-extrabold text-white"
+                      className="h-input w-full rounded-xl px-3 py-3 text-lg font-extrabold"
                     />
                   </div>
                 </div>
                 {otPreview > 0 && (
-                  <p className="rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs font-bold text-sky-200">
+                  <p
+                    style={{
+                      backgroundColor: "var(--h-info-soft)",
+                      borderColor: "var(--h-info-border)",
+                      color: "var(--h-info-text)",
+                    }}
+                    className="rounded-xl border px-3 py-2 text-xs font-bold"
+                  >
                     Total Overtime: {formatINR(otPreview)}
                   </p>
                 )}
               </div>
             ) : (
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-slate-300">
+                <label className="mb-1.5 block text-xs font-semibold text-[var(--h-text-2)]">
                   {modalType === "bonus" ? t.bonusAmountLabel : "Amount (₹)"}
                 </label>
                 <div className="relative">
-                  <IndianRupee className="absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-emerald-400" />
+                  <IndianRupee className="absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--h-accent-text)]" />
                   <input
                     type="number"
                     inputMode="decimal"
@@ -610,7 +656,7 @@ export function StaffDetailView({
                     }}
                     placeholder="0"
                     autoFocus
-                    className="w-full rounded-2xl border border-slate-700 bg-slate-950 py-3.5 pl-10 pr-4 text-2xl font-extrabold text-white"
+                    className="h-input w-full rounded-2xl py-3.5 pl-10 pr-4 text-2xl font-extrabold"
                   />
                 </div>
               </div>
@@ -618,18 +664,18 @@ export function StaffDetailView({
 
             <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-300">
+                <label className="mb-1 block text-xs font-semibold text-[var(--h-text-2)]">
                   Date
                 </label>
                 <input
                   type="date"
                   value={dateInput}
                   onChange={(e) => setDateInput(e.target.value)}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white"
+                  className="h-input w-full rounded-xl px-3 py-3 text-sm"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-300">
+                <label className="mb-1 block text-xs font-semibold text-[var(--h-text-2)]">
                   {t.noteOptional}
                 </label>
                 <input
@@ -638,20 +684,20 @@ export function StaffDetailView({
                   onChange={(e) => setNoteInput(e.target.value)}
                   placeholder="Optional note..."
                   maxLength={100}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm text-white"
+                  className="h-input w-full rounded-xl px-3 py-3 text-sm"
                 />
               </div>
             </div>
 
             {formError && (
-              <p className="mt-3 text-xs font-semibold text-rose-400">
+              <p className="mt-3 text-xs font-semibold text-[var(--h-danger-text)]">
                 {formError}
               </p>
             )}
 
             <button
               type="submit"
-              className="mt-5 flex h-12 w-full items-center justify-center rounded-2xl bg-emerald-500 text-base font-extrabold text-slate-950 transition active:scale-95"
+              className="h-accent-btn mt-5 flex h-12 w-full items-center justify-center rounded-2xl text-base font-extrabold transition active:scale-95"
             >
               {t.saveBtn}
             </button>
@@ -665,6 +711,7 @@ export function StaffDetailView({
           ownerName={ownerName}
           summary={summary}
           language={language}
+          theme={theme}
           onClose={() => setShowSlipModal(false)}
         />
       )}

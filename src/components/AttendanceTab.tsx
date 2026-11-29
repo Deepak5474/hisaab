@@ -14,11 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { computeStaffMonthSummary, getDaysInMonth } from "@/lib/attendance";
-import {
-  ATTENDANCE_STATUS_MAP,
-  ATTENDANCE_STATUSES,
-  WEEKDAY_LABELS,
-} from "@/lib/constants";
+import { ATTENDANCE_STATUSES, WEEKDAY_LABELS } from "@/lib/constants";
 import {
   formatDaysCount,
   formatFriendlyDate,
@@ -29,6 +25,7 @@ import {
   toMonthKey,
 } from "@/lib/format";
 import { getStatusLabel, getStrings } from "@/lib/i18n";
+import { getStatusThemeClasses } from "@/lib/themes";
 import {
   AttendanceRecord,
   AttendanceStatus,
@@ -217,13 +214,24 @@ export function AttendanceTab({
         holiday: 0,
       };
 
+  const todayCls = todayRecord
+    ? getStatusThemeClasses(todayRecord.status, data.theme)
+    : null;
+
   return (
     <div className="space-y-4">
-      {/* Admin 5-minute Unlock Indicator */}
+      {/* Admin Unlock Indicator */}
       {isAdminUnlocked && (
-        <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200">
+        <div
+          style={{
+            backgroundColor: "var(--h-warn-soft)",
+            borderColor: "var(--h-warn-border)",
+            color: "var(--h-warn-text)",
+          }}
+          className="flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2 text-xs"
+        >
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-amber-400" />
+            <ShieldCheck className="h-4 w-4 shrink-0" />
             <span>
               Back-date edit unlocked:{" "}
               <strong>{formatCountdown(adminSecondsLeft)}</strong>
@@ -232,7 +240,7 @@ export function AttendanceTab({
           <button
             type="button"
             onClick={onLockAdminNow}
-            className="flex items-center gap-1 rounded-lg border border-amber-500/40 bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-amber-300"
+            className="h-subtle flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold"
           >
             <Lock className="h-3 w-3" />
             Lock Now
@@ -241,14 +249,14 @@ export function AttendanceTab({
       )}
 
       {/* Sub-view Switcher: Calendar | Aaj ki Haziri | Summary */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-800 bg-slate-900/90 p-1.5">
+      <div className="h-glass-surface grid grid-cols-3 gap-1.5 p-1.5">
         <button
           type="button"
           onClick={() => onChangeSubView("calendar")}
           className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition active:scale-95 ${
             subView === "calendar"
-              ? "bg-emerald-500 text-slate-950 shadow-sm"
-              : "text-slate-300 hover:bg-slate-800"
+              ? "h-accent-btn shadow-sm"
+              : "text-[var(--h-text-2)] hover:opacity-80"
           }`}
         >
           <CalendarDays className="h-4 w-4" />
@@ -260,8 +268,8 @@ export function AttendanceTab({
           onClick={() => onChangeSubView("haziri")}
           className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition active:scale-95 ${
             subView === "haziri"
-              ? "bg-emerald-500 text-slate-950 shadow-sm"
-              : "text-slate-300 hover:bg-slate-800"
+              ? "h-accent-btn shadow-sm"
+              : "text-[var(--h-text-2)] hover:opacity-80"
           }`}
         >
           <UserCheck className="h-4 w-4" />
@@ -273,8 +281,8 @@ export function AttendanceTab({
           onClick={() => onChangeSubView("summary")}
           className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold transition active:scale-95 ${
             subView === "summary"
-              ? "bg-emerald-500 text-slate-950 shadow-sm"
-              : "text-slate-300 hover:bg-slate-800"
+              ? "h-accent-btn shadow-sm"
+              : "text-[var(--h-text-2)] hover:opacity-80"
           }`}
         >
           <TableProperties className="h-4 w-4" />
@@ -282,20 +290,23 @@ export function AttendanceTab({
         </button>
       </div>
 
-      {/* View 1: Aaj ki Haziri (All Staff Quick Mark) */}
+      {/* View 1: Aaj ki Haziri */}
       {subView === "haziri" && (
-        <AajKiHaziri
-          staff={data.staff}
-          staffAttendance={data.staffAttendance}
-          language={data.language}
-          onSaveDay={onSaveDay}
-          onDeleteDay={onDeleteDay}
-        />
+        <div key="sub-haziri" className="h-animate-tab">
+          <AajKiHaziri
+            staff={data.staff}
+            staffAttendance={data.staffAttendance}
+            language={data.language}
+            theme={data.theme}
+            onSaveDay={onSaveDay}
+            onDeleteDay={onDeleteDay}
+          />
+        </div>
       )}
 
-      {/* View 2: Month Summary Table (All Staff + Salary) */}
+      {/* View 2: Month Summary Table */}
       {subView === "summary" && (
-        <>
+        <div key="sub-summary" className="h-animate-tab space-y-4">
           <MonthNavigator
             year={year}
             monthIndex={monthIndex}
@@ -313,20 +324,20 @@ export function AttendanceTab({
               onChangeSubView("calendar");
             }}
           />
-        </>
+        </div>
       )}
 
       {/* View 3: Individual Staff Calendar */}
       {subView === "calendar" && activeStaff && (
-        <>
-          {/* Staff Selector at top */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-3">
+        <div key="sub-calendar" className="h-animate-tab space-y-4">
+          {/* Staff Selector */}
+          <div className="h-glass-surface p-3">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--h-muted)]">
                 {t.selectStaff}
               </span>
               {activeStaff.monthlySalary ? (
-                <span className="text-[11px] font-semibold text-emerald-400">
+                <span className="text-[11px] font-semibold text-[var(--h-accent-text)]">
                   Salary: {formatINR(activeStaff.monthlySalary)}/mo
                 </span>
               ) : null}
@@ -342,8 +353,8 @@ export function AttendanceTab({
                     onClick={() => onSelectStaff(member.id)}
                     className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-bold transition active:scale-95 ${
                       isSelected
-                        ? "border-emerald-400 bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40"
-                        : "border-slate-700/80 bg-slate-800/70 text-slate-300 hover:bg-slate-800"
+                        ? "h-accent-pill"
+                        : "h-subtle text-[var(--h-text-2)]"
                     }`}
                   >
                     {member.name}
@@ -353,21 +364,21 @@ export function AttendanceTab({
             </div>
           </div>
 
-          {/* Big Today Quick Action for Selected Staff */}
+          {/* Big Today Quick Action */}
           <button
             type="button"
             onClick={() => openDayEditor(todayKey)}
-            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-emerald-500/40 bg-gradient-to-r from-emerald-500/20 via-emerald-500/10 to-slate-900 px-4 py-4 text-left shadow-lg shadow-emerald-950/30 transition active:scale-[0.98]"
+            className="h-glass-surface flex w-full items-center justify-between gap-3 px-4 py-4 text-left transition active:scale-[0.98]"
           >
             <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-500 text-slate-950">
+              <div className="h-accent-btn flex h-12 w-12 shrink-0 items-center justify-center rounded-xl">
                 <CalendarCheck2 className="h-6 w-6" />
               </div>
               <div>
-                <p className="text-base font-bold text-white">
+                <p className="text-base font-bold text-[var(--h-text)]">
                   {t.todayAttendanceFor(activeStaff.name)}
                 </p>
-                <p className="text-xs text-slate-300">
+                <p className="text-xs text-[var(--h-text-2)]">
                   {todayRecord
                     ? `${t.markedLabel}: ${getStatusLabel(
                         todayRecord.status,
@@ -377,16 +388,14 @@ export function AttendanceTab({
                 </p>
               </div>
             </div>
-            {todayRecord ? (
+            {todayRecord && todayCls ? (
               <span
-                className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold ${
-                  ATTENDANCE_STATUS_MAP[todayRecord.status].badgeBg
-                }`}
+                className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold ${todayCls.badgeBg}`}
               >
                 {getStatusLabel(todayRecord.status, data.language)}
               </span>
             ) : (
-              <span className="shrink-0 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950">
+              <span className="h-accent-btn shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold">
                 {t.markNow}
               </span>
             )}
@@ -403,21 +412,21 @@ export function AttendanceTab({
           />
 
           {/* Monthly Totals Card */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
-            <div className="flex items-baseline justify-between border-b border-slate-800 pb-3">
+          <div className="h-glass-surface p-4">
+            <div className="flex items-baseline justify-between border-b border-[var(--h-border)] pb-3">
               <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+                <p className="text-xs font-medium uppercase tracking-wider text-[var(--h-muted)]">
                   {t.workingDaysLabel(activeStaff.name)}
                 </p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-[var(--h-muted)]">
                   {t.workingDaysFormula}
                 </p>
               </div>
               <div className="text-right">
-                <span className="text-3xl font-extrabold text-emerald-400">
+                <span className="text-3xl font-extrabold text-[var(--h-accent-text)]">
                   {formatDaysCount(staffSummary?.workingDays ?? 0)}
                 </span>
-                <span className="ml-1 text-sm font-medium text-slate-400">
+                <span className="ml-1 text-sm font-medium text-[var(--h-muted)]">
                   / {daysInMonth} din
                 </span>
               </div>
@@ -425,40 +434,43 @@ export function AttendanceTab({
 
             {staffSummary?.payableAmount !== null &&
               staffSummary?.payableAmount !== undefined && (
-                <div className="mt-2.5 flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
-                  <span className="text-xs font-semibold text-emerald-200">
+                <div className="h-accent-pill mt-2.5 flex items-center justify-between rounded-xl px-3 py-2">
+                  <span className="text-xs font-semibold">
                     {t.payableThisMonth}
                   </span>
-                  <span className="text-base font-extrabold text-emerald-400">
+                  <span className="text-base font-extrabold">
                     {formatINR(staffSummary.payableAmount)}
                   </span>
                 </div>
               )}
 
             <div className="mt-3 grid grid-cols-5 gap-1.5">
-              {ATTENDANCE_STATUSES.map((status) => (
-                <div
-                  key={status.value}
-                  className={`flex flex-col items-center rounded-xl border px-1 py-2 text-center ${status.cellBg} ${status.cellBorder}`}
-                >
-                  <span className={`text-lg font-extrabold ${status.cellText}`}>
-                    {statusCountMap[status.value]}
-                  </span>
-                  <span className="mt-0.5 text-[10px] font-semibold leading-tight text-slate-200">
-                    {getStatusLabel(status.value, data.language)}
-                  </span>
-                </div>
-              ))}
+              {ATTENDANCE_STATUSES.map((status) => {
+                const cls = getStatusThemeClasses(status.value, data.theme);
+                return (
+                  <div
+                    key={status.value}
+                    className={`flex flex-col items-center rounded-xl border px-1 py-2 text-center ${cls.cellBg} ${cls.cellBorder}`}
+                  >
+                    <span className={`text-lg font-extrabold ${cls.cellText}`}>
+                      {statusCountMap[status.value]}
+                    </span>
+                    <span className="mt-0.5 text-[10px] font-semibold leading-tight text-[var(--h-text)]">
+                      {getStatusLabel(status.value, data.language)}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
           {/* Monthly Calendar */}
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-3">
+          <div className="h-glass-surface p-3">
             <div className="mb-2 grid grid-cols-7 gap-1.5 text-center">
               {WEEKDAY_LABELS.map((dayName) => (
                 <div
                   key={dayName}
-                  className="py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400"
+                  className="py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--h-muted)]"
                 >
                   {dayName}
                 </div>
@@ -475,7 +487,10 @@ export function AttendanceTab({
 
                 const record = activeAttendance[cell.dateKey];
                 const meta = record
-                  ? ATTENDANCE_STATUS_MAP[record.status]
+                  ? ATTENDANCE_STATUSES.find((s) => s.value === record.status)
+                  : null;
+                const cls = record
+                  ? getStatusThemeClasses(record.status, data.theme)
                   : null;
                 const isToday = cell.dateKey === todayKey;
 
@@ -487,32 +502,33 @@ export function AttendanceTab({
                     aria-label={`${cell.dateKey}${
                       meta ? ` ${meta.label}` : ""
                     }`}
-                    className={`relative flex aspect-square flex-col items-center justify-center rounded-xl border transition active:scale-95 ${
-                      meta
-                        ? `${meta.cellBg} ${meta.cellBorder}`
-                        : "border-slate-800 bg-slate-800/40 hover:bg-slate-800"
-                    } ${
+                    style={
                       isToday
-                        ? "ring-2 ring-emerald-400 ring-offset-1 ring-offset-slate-950"
-                        : ""
+                        ? { boxShadow: "0 0 0 2px var(--h-accent)" }
+                        : undefined
+                    }
+                    className={`relative flex aspect-square flex-col items-center justify-center rounded-xl border transition active:scale-95 ${
+                      cls
+                        ? `${cls.cellBg} ${cls.cellBorder}`
+                        : "h-subtle text-[var(--h-text-2)]"
                     }`}
                   >
                     <span
                       className={`text-sm font-bold leading-none ${
-                        meta ? "text-white" : "text-slate-300"
+                        cls ? cls.cellText : "text-[var(--h-text-2)]"
                       }`}
                     >
                       {cell.day}
                     </span>
 
-                    {meta ? (
+                    {meta && cls ? (
                       <span
-                        className={`mt-1 text-[10px] font-extrabold leading-none ${meta.cellText}`}
+                        className={`mt-1 text-[10px] font-extrabold leading-none ${cls.cellText}`}
                       >
                         {meta.shortLabel}
                       </span>
                     ) : (
-                      <span className="mt-1 text-[10px] leading-none text-slate-600">
+                      <span className="mt-1 text-[10px] leading-none text-[var(--h-muted)]">
                         •
                       </span>
                     )}
@@ -520,7 +536,8 @@ export function AttendanceTab({
                     {record?.note && (
                       <span
                         title={record.note}
-                        className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-white/90"
+                        style={{ backgroundColor: "var(--h-text)" }}
+                        className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full opacity-80"
                       />
                     )}
                   </button>
@@ -529,38 +546,44 @@ export function AttendanceTab({
             </div>
 
             {/* Compact Color Legend */}
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 border-t border-slate-800 pt-2.5 text-[11px] text-slate-400">
-              {ATTENDANCE_STATUSES.map((item) => (
-                <div key={item.value} className="flex items-center gap-1.5">
-                  <span className={`h-2.5 w-2.5 rounded-full ${item.dotBg}`} />
-                  <span>{item.label}</span>
-                </div>
-              ))}
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 border-t border-[var(--h-border)] pt-2.5 text-[11px] text-[var(--h-muted)]">
+              {ATTENDANCE_STATUSES.map((item) => {
+                const cls = getStatusThemeClasses(item.value, data.theme);
+                return (
+                  <div key={item.value} className="flex items-center gap-1.5">
+                    <span className={`h-2.5 w-2.5 rounded-full ${cls.dotBg}`} />
+                    <span>{getStatusLabel(item.value, data.language)}</span>
+                  </div>
+                );
+              })}
               <div className="flex items-center gap-1.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-white/90" />
-                <span>Note</span>
+                <span
+                  style={{ backgroundColor: "var(--h-text)" }}
+                  className="h-1.5 w-1.5 rounded-full opacity-80"
+                />
+                <span>{t.noteLabel}</span>
               </div>
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {/* Bottom Sheet Modal for Marking Day */}
       {editingDate && activeStaff && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={closeDayEditor}
         >
           <div
-            className="w-full max-w-md rounded-t-3xl border border-slate-800 bg-slate-900 p-5 pb-7 shadow-2xl sm:rounded-3xl"
+            className="h-glass-modal h-animate-modal w-full max-w-md rounded-t-3xl p-5 pb-7 sm:rounded-3xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <p className="text-xs font-medium text-emerald-400">
-                  {activeStaff.name} • Attendance Mark Karein
+                <p className="text-xs font-medium text-[var(--h-accent-text)]">
+                  {activeStaff.name} • Attendance
                 </p>
-                <h3 className="text-lg font-bold text-white">
+                <h3 className="text-lg font-bold text-[var(--h-text)]">
                   {formatFriendlyDate(editingDate)} ({editingDate})
                 </h3>
               </div>
@@ -568,7 +591,7 @@ export function AttendanceTab({
                 type="button"
                 onClick={closeDayEditor}
                 aria-label="Band karein"
-                className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-800 text-slate-300 hover:bg-slate-700"
+                className="h-subtle flex h-10 w-10 items-center justify-center rounded-xl border text-[var(--h-text-2)]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -577,6 +600,7 @@ export function AttendanceTab({
             <div className="grid grid-cols-1 gap-2">
               {ATTENDANCE_STATUSES.map((item) => {
                 const selected = draftStatus === item.value;
+                const cls = getStatusThemeClasses(item.value, data.theme);
                 return (
                   <button
                     key={item.value}
@@ -584,23 +608,29 @@ export function AttendanceTab({
                     onClick={() => setDraftStatus(item.value)}
                     className={`flex min-h-[52px] items-center justify-between rounded-2xl border px-4 py-2.5 text-left transition active:scale-[0.99] ${
                       selected
-                        ? `${item.cellBg} ${item.cellBorder} ring-1 ring-white/30`
-                        : "border-slate-800 bg-slate-800/60 hover:bg-slate-800"
+                        ? `${cls.cellBg} ${cls.cellBorder} ring-2 ring-[var(--h-accent)]`
+                        : "h-subtle"
                     }`}
                   >
                     <div className="flex items-center gap-3">
                       <span
-                        className={`h-3.5 w-3.5 rounded-full ${item.dotBg}`}
+                        className={`h-3.5 w-3.5 rounded-full ${cls.dotBg}`}
                       />
                       <div>
-                        <p className="text-sm font-bold text-white">
+                        <p
+                          className={`text-sm font-bold ${
+                            selected ? cls.cellText : "text-[var(--h-text)]"
+                          }`}
+                        >
                           {getStatusLabel(item.value, data.language)}
                         </p>
-                        <p className="text-xs text-slate-400">{item.hinglish}</p>
+                        <p className="text-xs text-[var(--h-muted)]">
+                          {item.hinglish}
+                        </p>
                       </div>
                     </div>
                     {selected && (
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-slate-950">
+                      <span className="h-accent-btn flex h-6 w-6 items-center justify-center rounded-full">
                         <Check className="h-4 w-4 stroke-[3]" />
                       </span>
                     )}
@@ -612,9 +642,9 @@ export function AttendanceTab({
             <div className="mt-4">
               <label
                 htmlFor="attendance-note"
-                className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-300"
+                className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[var(--h-text-2)]"
               >
-                <MessageSquare className="h-3.5 w-3.5 text-slate-400" />
+                <MessageSquare className="h-3.5 w-3.5 text-[var(--h-muted)]" />
                 {t.noteOptional}
               </label>
               <input
@@ -624,7 +654,7 @@ export function AttendanceTab({
                 onChange={(e) => setDraftNote(e.target.value)}
                 placeholder="Jaise: Late aaya, Fever, Sunday off..."
                 maxLength={120}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-3 text-sm text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+                className="h-input w-full rounded-xl px-3.5 py-3 text-sm focus:outline-none"
               />
             </div>
 
@@ -633,7 +663,12 @@ export function AttendanceTab({
                 <button
                   type="button"
                   onClick={handleClearDay}
-                  className="flex h-12 items-center justify-center gap-1.5 rounded-2xl border border-rose-500/40 bg-rose-500/15 px-4 text-sm font-bold text-rose-300 transition active:scale-95"
+                  style={{
+                    backgroundColor: "var(--h-danger-soft)",
+                    borderColor: "var(--h-danger-border)",
+                    color: "var(--h-danger-text)",
+                  }}
+                  className="flex h-12 items-center justify-center gap-1.5 rounded-2xl border px-4 text-sm font-bold transition active:scale-95"
                 >
                   <Trash2 className="h-4 w-4" />
                   {t.clearBtn}
@@ -642,7 +677,7 @@ export function AttendanceTab({
               <button
                 type="button"
                 onClick={handleSave}
-                className="flex h-12 flex-1 items-center justify-center rounded-2xl bg-emerald-500 text-base font-bold text-slate-950 shadow-lg shadow-emerald-950/50 transition active:scale-95 hover:bg-emerald-400"
+                className="h-accent-btn flex h-12 flex-1 items-center justify-center rounded-2xl text-base font-bold transition active:scale-95"
               >
                 {t.saveBtn}
               </button>

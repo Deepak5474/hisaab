@@ -21,25 +21,25 @@ export function MonthNavigator({
   showTodayButton = false,
 }: MonthNavigatorProps) {
   return (
-    <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/90 px-3 py-2.5">
+    <div className="h-glass-surface flex items-center justify-between gap-2 px-3 py-2.5">
       <button
         type="button"
         onClick={onPrev}
         aria-label="Pichla Mahina"
-        className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-800 text-slate-200 transition active:scale-95 hover:bg-slate-700"
+        className="h-subtle flex h-11 w-11 items-center justify-center rounded-xl border text-[var(--h-text)] transition active:scale-95"
       >
         <ChevronLeft className="h-5 w-5" />
       </button>
 
       <div className="flex flex-col items-center">
-        <span className="text-base font-bold tracking-tight text-slate-100">
+        <span className="text-base font-bold tracking-tight text-[var(--h-text)]">
           {getMonthLabel(year, monthIndex)}
         </span>
         {showTodayButton && onJumpToday && (
           <button
             type="button"
             onClick={onJumpToday}
-            className="mt-0.5 text-xs font-semibold text-emerald-400 hover:text-emerald-300"
+            className="mt-0.5 text-xs font-semibold text-[var(--h-accent-text)] hover:opacity-80"
           >
             Aaj par wapas jao
           </button>
@@ -50,7 +50,7 @@ export function MonthNavigator({
         type="button"
         onClick={onNext}
         aria-label="Agla Mahina"
-        className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-700/80 bg-slate-800 text-slate-200 transition active:scale-95 hover:bg-slate-700"
+        className="h-subtle flex h-11 w-11 items-center justify-center rounded-xl border text-[var(--h-text)] transition active:scale-95"
       >
         <ChevronRight className="h-5 w-5" />
       </button>

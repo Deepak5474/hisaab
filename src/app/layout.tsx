@@ -30,14 +30,19 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var raw=localStorage.getItem("hisaab_app_data_v1");if(!raw)return;var d=JSON.parse(raw);var allowed={"dark_green":1,"light":1,"royal_blue":1,"kesariya":1,"ios_glass":1};if(d&&d.theme&&allowed[d.theme]){document.documentElement.setAttribute("data-theme",d.theme);}}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
-      <body className="antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+    <html lang="en" data-theme="dark_green" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="antialiased">
         <ServiceWorkerRegister />
         {children}
       </body>

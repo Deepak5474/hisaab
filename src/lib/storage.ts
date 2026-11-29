@@ -4,6 +4,7 @@ import { getTodayKey } from "@/lib/format";
 import {
   AdvanceRecord,
   AppLanguage,
+  AppTheme,
   AttendanceChangeLogEntry,
   AttendanceRecord,
   AttendanceStatus,
@@ -34,7 +35,7 @@ export function createDefaultMainStaff(): StaffMember {
 }
 
 export const EMPTY_HISAAB_DATA: HisaabData = {
-  version: 4,
+  version: 5,
   staff: [createDefaultMainStaff()],
   staffAttendance: {
     [DEFAULT_MAIN_STAFF_ID]: {},
@@ -48,7 +49,16 @@ export const EMPTY_HISAAB_DATA: HisaabData = {
   changeLog: [],
   language: "hinglish",
   reminderTime: "19:00",
+  theme: "dark_green",
 };
+
+const VALID_THEMES = new Set<AppTheme>([
+  "dark_green",
+  "light",
+  "royal_blue",
+  "kesariya",
+  "ios_glass",
+]);
 
 const VALID_STATUSES = new Set<AttendanceStatus>([
   "present",
@@ -190,7 +200,7 @@ export function loadHisaabData(): HisaabData {
     if (
       parsed &&
       typeof parsed === "object" &&
-      (parsed as { version?: number }).version !== 4
+      (parsed as { version?: number }).version !== 5
     ) {
       saveHisaabData(sanitized);
     }
@@ -433,8 +443,13 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
       ? obj.reminderTime
       : "19:00";
 
+  const theme: AppTheme =
+    typeof obj.theme === "string" && VALID_THEMES.has(obj.theme as AppTheme)
+      ? (obj.theme as AppTheme)
+      : "dark_green";
+
   return {
-    version: 4,
+    version: 5,
     staff: cleanStaff,
     staffAttendance: cleanStaffAttendance,
     advances: cleanAdvances,
@@ -446,6 +461,7 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
     changeLog: sanitizeChangeLog(obj.changeLog),
     language,
     reminderTime,
+    theme,
   };
 }
 

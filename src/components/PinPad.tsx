@@ -7,7 +7,6 @@ interface PinPadProps {
   value: string;
   onChange: (next: string) => void;
   disabled?: boolean;
-  errorShake?: boolean;
   onComplete?: (pin: string) => void;
 }
 
@@ -65,10 +64,19 @@ export function PinPad({
           return (
             <div
               key={idx}
-              className={`h-4 w-4 rounded-full border-2 transition-all duration-150 ${
+              style={
                 filled
-                  ? "scale-110 border-emerald-400 bg-emerald-400 shadow-sm shadow-emerald-500/50"
-                  : "border-slate-600 bg-slate-900"
+                  ? {
+                      borderColor: "var(--h-accent)",
+                      backgroundColor: "var(--h-accent)",
+                    }
+                  : {
+                      borderColor: "var(--h-border-strong)",
+                      backgroundColor: "var(--h-input)",
+                    }
+              }
+              className={`h-4 w-4 rounded-full border-2 transition-all duration-150 ${
+                filled ? "scale-110 shadow-sm" : ""
               }`}
             />
           );
@@ -83,7 +91,7 @@ export function PinPad({
             type="button"
             disabled={disabled}
             onClick={() => pushDigit(digit)}
-            className="flex h-14 items-center justify-center rounded-2xl border border-slate-800 bg-slate-900 text-xl font-extrabold text-white transition active:scale-95 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+            className="h-glass-surface flex h-14 items-center justify-center text-xl font-extrabold text-[var(--h-text)] transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {digit}
           </button>
@@ -93,7 +101,7 @@ export function PinPad({
           type="button"
           disabled={disabled}
           onClick={handleClear}
-          className="flex h-14 items-center justify-center rounded-2xl border border-slate-800 bg-slate-900/60 text-xs font-bold text-slate-400 transition active:scale-95 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+          className="h-subtle flex h-14 items-center justify-center rounded-2xl border text-xs font-bold text-[var(--h-muted)] transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Clear
         </button>
@@ -102,7 +110,7 @@ export function PinPad({
           type="button"
           disabled={disabled}
           onClick={() => pushDigit("0")}
-          className="flex h-14 items-center justify-center rounded-2xl border border-slate-800 bg-slate-900 text-xl font-extrabold text-white transition active:scale-95 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+          className="h-glass-surface flex h-14 items-center justify-center text-xl font-extrabold text-[var(--h-text)] transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
         >
           0
         </button>
@@ -112,7 +120,7 @@ export function PinPad({
           disabled={disabled}
           onClick={handleBackspace}
           aria-label="Backspace"
-          className="flex h-14 items-center justify-center rounded-2xl border border-slate-800 bg-slate-900/60 text-slate-300 transition active:scale-95 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+          className="h-subtle flex h-14 items-center justify-center rounded-2xl border text-[var(--h-text-2)] transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <Delete className="h-5 w-5" />
         </button>

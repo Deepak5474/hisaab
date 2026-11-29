@@ -63,7 +63,6 @@ export function PinLockScreen({
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
 
-  // Forgot PIN state
   const [recoveryInput, setRecoveryInput] = useState("");
   const [newAppPin, setNewAppPin] = useState("");
   const [newAppPinConfirm, setNewAppPinConfirm] = useState("");
@@ -72,7 +71,6 @@ export function PinLockScreen({
   const [forgotError, setForgotError] = useState("");
   const [isResetting, setIsResetting] = useState(false);
 
-  // New recovery code after reset
   const [pendingSecurity, setPendingSecurity] = useState<SecurityConfig | null>(
     null
   );
@@ -242,22 +240,22 @@ export function PinLockScreen({
   };
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-slate-950 px-4 py-6 text-slate-100">
-      <div className="w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900/90 p-5 shadow-2xl">
+    <div className="flex min-h-dvh items-center justify-center px-4 py-6 text-[var(--h-text)]">
+      <div className="h-glass-surface h-animate-tab w-full max-w-md p-5">
         {mode === "lock" && (
           <div className="space-y-5 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30">
+            <div className="h-accent-pill mx-auto flex h-14 w-14 items-center justify-center rounded-2xl">
               <Lock className="h-7 w-7" />
             </div>
 
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--h-accent-text)]">
                 Hisaab Locked
               </p>
-              <h1 className="mt-1 text-xl font-extrabold text-white">
+              <h1 className="mt-1 text-xl font-extrabold text-[var(--h-text)]">
                 Namaste, {security.ownerName}
               </h1>
-              <p className="mt-0.5 text-xs text-slate-400">
+              <p className="mt-0.5 text-xs text-[var(--h-muted)]">
                 Aage badhne ke liye 4-digit App PIN daalein
               </p>
             </div>
@@ -270,11 +268,25 @@ export function PinLockScreen({
             />
 
             {isLockedOut ? (
-              <p className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-bold text-rose-200">
+              <p
+                style={{
+                  backgroundColor: "var(--h-danger-soft)",
+                  borderColor: "var(--h-danger-border)",
+                  color: "var(--h-danger-text)",
+                }}
+                className="rounded-xl border px-3 py-2 text-xs font-bold"
+              >
                 5 galat koshish. {secondsLeft}s baad dobara try karein.
               </p>
             ) : error ? (
-              <p className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-300">
+              <p
+                style={{
+                  backgroundColor: "var(--h-danger-soft)",
+                  borderColor: "var(--h-danger-border)",
+                  color: "var(--h-danger-text)",
+                }}
+                className="rounded-xl border px-3 py-2 text-xs font-semibold"
+              >
                 {error}
               </p>
             ) : null}
@@ -285,7 +297,7 @@ export function PinLockScreen({
                 setForgotError("");
                 setMode("forgot");
               }}
-              className="text-xs font-bold text-emerald-400 hover:text-emerald-300"
+              className="text-xs font-bold text-[var(--h-accent-text)] hover:opacity-80"
             >
               PIN bhool gaye?
             </button>
@@ -298,15 +310,15 @@ export function PinLockScreen({
               <button
                 type="button"
                 onClick={() => setMode("lock")}
-                className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-800 text-slate-300"
+                className="h-subtle flex h-9 w-9 items-center justify-center rounded-xl border text-[var(--h-text-2)]"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
               <div>
-                <h2 className="text-base font-extrabold text-white">
+                <h2 className="text-base font-extrabold text-[var(--h-text)]">
                   Dono PIN Reset Karein
                 </h2>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-[var(--h-muted)]">
                   8-character recovery code use karein
                 </p>
               </div>
@@ -315,7 +327,7 @@ export function PinLockScreen({
             <div>
               <label
                 htmlFor="forgot-recovery"
-                className="mb-1 block text-xs font-semibold text-slate-300"
+                className="mb-1 block text-xs font-semibold text-[var(--h-text-2)]"
               >
                 Recovery Code (8 characters)
               </label>
@@ -330,13 +342,13 @@ export function PinLockScreen({
                 placeholder="XXXX-XXXX"
                 maxLength={12}
                 autoFocus
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-center font-mono text-base font-bold tracking-widest text-white placeholder-slate-600 focus:border-emerald-500 focus:outline-none"
+                className="h-input w-full rounded-xl px-3.5 py-2.5 text-center font-mono text-base font-bold tracking-widest"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                <label className="mb-1 block text-[11px] font-semibold text-[var(--h-text-2)]">
                   Naya App PIN
                 </label>
                 <input
@@ -349,11 +361,11 @@ export function PinLockScreen({
                     setForgotError("");
                   }}
                   placeholder="••••"
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-center text-lg font-extrabold tracking-[0.35em] text-white"
+                  className="h-input w-full rounded-xl px-3 py-2.5 text-center text-lg font-extrabold tracking-[0.35em]"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                <label className="mb-1 block text-[11px] font-semibold text-[var(--h-text-2)]">
                   App PIN Confirm
                 </label>
                 <input
@@ -368,14 +380,14 @@ export function PinLockScreen({
                     setForgotError("");
                   }}
                   placeholder="••••"
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-center text-lg font-extrabold tracking-[0.35em] text-white"
+                  className="h-input w-full rounded-xl px-3 py-2.5 text-center text-lg font-extrabold tracking-[0.35em]"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                <label className="mb-1 block text-[11px] font-semibold text-[var(--h-text-2)]">
                   Naya Admin PIN
                 </label>
                 <input
@@ -390,11 +402,11 @@ export function PinLockScreen({
                     setForgotError("");
                   }}
                   placeholder="••••"
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-center text-lg font-extrabold tracking-[0.35em] text-white"
+                  className="h-input w-full rounded-xl px-3 py-2.5 text-center text-lg font-extrabold tracking-[0.35em]"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                <label className="mb-1 block text-[11px] font-semibold text-[var(--h-text-2)]">
                   Admin PIN Confirm
                 </label>
                 <input
@@ -409,13 +421,20 @@ export function PinLockScreen({
                     setForgotError("");
                   }}
                   placeholder="••••"
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-center text-lg font-extrabold tracking-[0.35em] text-white"
+                  className="h-input w-full rounded-xl px-3 py-2.5 text-center text-lg font-extrabold tracking-[0.35em]"
                 />
               </div>
             </div>
 
             {forgotError && (
-              <p className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-300">
+              <p
+                style={{
+                  backgroundColor: "var(--h-danger-soft)",
+                  borderColor: "var(--h-danger-border)",
+                  color: "var(--h-danger-text)",
+                }}
+                className="rounded-xl border px-3 py-2 text-xs font-semibold"
+              >
                 {forgotError}
               </p>
             )}
@@ -423,7 +442,7 @@ export function PinLockScreen({
             <button
               type="submit"
               disabled={isResetting}
-              className="flex h-12 w-full items-center justify-center rounded-2xl bg-emerald-500 text-sm font-extrabold text-slate-950 transition active:scale-[0.98]"
+              className="h-accent-btn flex h-12 w-full items-center justify-center rounded-2xl text-sm font-extrabold transition active:scale-[0.98]"
             >
               {isResetting ? "Reset Ho Raha Hai..." : "PINs Reset Karein"}
             </button>
@@ -433,31 +452,37 @@ export function PinLockScreen({
         {mode === "new_recovery" && (
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500 text-slate-950">
+              <div className="h-accent-btn flex h-10 w-10 items-center justify-center rounded-xl">
                 <KeyRound className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-base font-extrabold text-white">
+                <h2 className="text-base font-extrabold text-[var(--h-text)]">
                   Naya Recovery Code
                 </h2>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-[var(--h-muted)]">
                   PINs reset ho gaye! Ye naya code likh lein
                 </p>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-center">
+            <div
+              style={{
+                backgroundColor: "var(--h-warn-soft)",
+                borderColor: "var(--h-warn-border)",
+              }}
+              className="rounded-2xl border p-4 text-center"
+            >
               <div className="flex items-center justify-center gap-2">
-                <span className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 font-mono text-2xl font-black tracking-widest text-emerald-400">
+                <span className="h-input rounded-xl px-4 py-2.5 font-mono text-2xl font-black tracking-widest text-[var(--h-accent-text)]">
                   {formatRecoveryCode(newRecoveryPlain)}
                 </span>
                 <button
                   type="button"
                   onClick={handleCopyCode}
-                  className="flex h-12 w-12 items-center justify-center rounded-xl border border-slate-700 bg-slate-800 text-slate-200"
+                  className="h-subtle flex h-12 w-12 items-center justify-center rounded-xl border text-[var(--h-text)]"
                 >
                   {copied ? (
-                    <Check className="h-5 w-5 text-emerald-400" />
+                    <Check className="h-5 w-5 text-[var(--h-accent-text)]" />
                   ) : (
                     <Copy className="h-5 w-5" />
                   )}
@@ -465,14 +490,14 @@ export function PinLockScreen({
               </div>
             </div>
 
-            <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-slate-800 bg-slate-950/70 p-3.5">
+            <label className="h-subtle flex cursor-pointer items-center gap-3 rounded-2xl border p-3.5">
               <input
                 type="checkbox"
                 checked={acknowledged}
                 onChange={(e) => setAcknowledged(e.target.checked)}
-                className="h-5 w-5 rounded border-slate-600 bg-slate-900 accent-emerald-500"
+                className="h-5 w-5 rounded accent-[var(--h-accent)]"
               />
-              <span className="text-sm font-bold text-slate-100">
+              <span className="text-sm font-bold text-[var(--h-text)]">
                 Maine code likh liya
               </span>
             </label>
@@ -485,7 +510,7 @@ export function PinLockScreen({
                 setNewRecoveryPlain("");
                 onResetSecurity(pendingSecurity);
               }}
-              className="flex h-12 w-full items-center justify-center rounded-2xl bg-emerald-500 text-base font-extrabold text-slate-950 disabled:opacity-40"
+              className="h-accent-btn flex h-12 w-full items-center justify-center rounded-2xl text-base font-extrabold disabled:opacity-40"
             >
               App Kholen
             </button>

@@ -119,8 +119,15 @@ export interface AttendanceChangeLogEntry {
 
 export type AppLanguage = "hinglish" | "hindi";
 
+export type AppTheme =
+  | "dark_green"
+  | "light"
+  | "royal_blue"
+  | "kesariya"
+  | "ios_glass";
+
 export interface HisaabData {
-  version: 4;
+  version: 5;
   staff: StaffMember[];
   staffAttendance: Record<string, Record<string, AttendanceRecord>>;
   advances: AdvanceRecord[];
@@ -132,6 +139,7 @@ export interface HisaabData {
   changeLog: AttendanceChangeLogEntry[];
   language: AppLanguage;
   reminderTime: string; // HH:mm (24h, default "19:00")
+  theme: AppTheme;
 }
 
 export type AppTab = "attendance" | "staff" | "kharcha" | "settings";

@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import {
   AlertTriangle,
   BellRing,
+  Check,
   CheckCircle2,
   Download,
   FileSpreadsheet,
@@ -11,6 +12,7 @@ import {
   KeyRound,
   Languages,
   Lock,
+  Palette,
   ShieldCheck,
   Smartphone,
   Trash2,
@@ -31,7 +33,13 @@ import {
   buildMonthCsv,
   sanitizeHisaabData,
 } from "@/lib/storage";
-import { AppLanguage, HisaabData, SecurityConfig } from "@/types/hisaab";
+import { APP_THEMES, getThemeDesc, getThemeLabel } from "@/lib/themes";
+import {
+  AppLanguage,
+  AppTheme,
+  HisaabData,
+  SecurityConfig,
+} from "@/types/hisaab";
 import { MonthNavigator } from "./MonthNavigator";
 
 interface SettingsTabProps {
@@ -41,6 +49,7 @@ interface SettingsTabProps {
   onUpdateSecurity: (nextSecurity: SecurityConfig) => void;
   onSetLanguage: (language: AppLanguage) => void;
   onSetReminderTime: (time: string) => void;
+  onSetTheme: (theme: AppTheme) => void;
   onRequireAdmin: (reason: string, action: () => void) => void;
   isAdminUnlocked: boolean;
   adminSecondsLeft: number;
@@ -91,6 +100,7 @@ export function SettingsTab({
   onUpdateSecurity,
   onSetLanguage,
   onSetReminderTime,
+  onSetTheme,
   onRequireAdmin,
   isAdminUnlocked,
   adminSecondsLeft,
@@ -107,7 +117,6 @@ export function SettingsTab({
   } | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
-  // Change PIN modal state
   const [pinModalType, setPinModalType] = useState<"app" | "admin" | null>(
     null
   );
@@ -311,29 +320,100 @@ export function SettingsTab({
     <div className="space-y-4">
       {statusMessage && (
         <div
-          className={`flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-sm ${
+          style={
             statusMessage.type === "success"
-              ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200"
-              : "border-rose-500/40 bg-rose-500/15 text-rose-200"
-          }`}
+              ? {
+                  backgroundColor: "var(--h-accent-soft)",
+                  borderColor: "var(--h-accent-border)",
+                  color: "var(--h-accent-text)",
+                }
+              : {
+                  backgroundColor: "var(--h-danger-soft)",
+                  borderColor: "var(--h-danger-border)",
+                  color: "var(--h-danger-text)",
+                }
+          }
+          className="flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-sm"
         >
           {statusMessage.type === "success" ? (
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
           ) : (
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           )}
           <span>{statusMessage.text}</span>
         </div>
       )}
 
-      {/* Language Selector: Hinglish & Hindi */}
-      <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
+      {/* Theme Selector (5 choices with small colour previews) */}
+      <div className="h-glass-surface space-y-3 p-4">
         <div>
-          <h3 className="flex items-center gap-2 text-base font-bold text-white">
-            <Languages className="h-4 w-4 text-emerald-400" />
+          <h3 className="flex items-center gap-2 text-base font-bold text-[var(--h-text)]">
+            <Palette className="h-4 w-4 text-[var(--h-accent-text)]" />
+            {t.themeTitle}
+          </h3>
+          <p className="text-xs text-[var(--h-muted)]">{t.themeDesc}</p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {APP_THEMES.map((themeItem) => {
+            const isSelected = data.theme === themeItem.id;
+            return (
+              <button
+                key={themeItem.id}
+                type="button"
+                onClick={() => onSetTheme(themeItem.id)}
+                className={`flex items-center justify-between gap-2.5 rounded-2xl border p-3 text-left transition active:scale-[0.98] ${
+                  isSelected
+                    ? "h-accent-pill ring-2 ring-[var(--h-accent)]"
+                    : "h-subtle text-[var(--h-text)]"
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {/* Mini Theme Swatch */}
+                  <div
+                    style={{ background: themeItem.previewBg }}
+                    className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/25 shadow-sm"
+                  >
+                    <div
+                      style={{ backgroundColor: themeItem.previewCard }}
+                      className="flex h-6 w-6 flex-col items-center justify-center rounded-md border border-white/20"
+                    >
+                      <span
+                        style={{ backgroundColor: themeItem.previewAccent }}
+                        className="h-2.5 w-2.5 rounded-full"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-extrabold text-[var(--h-text)]">
+                      {getThemeLabel(themeItem, data.language)}
+                    </p>
+                    <p className="truncate text-[11px] text-[var(--h-muted)]">
+                      {getThemeDesc(themeItem, data.language)}
+                    </p>
+                  </div>
+                </div>
+
+                {isSelected && (
+                  <span className="h-accent-btn flex h-6 w-6 shrink-0 items-center justify-center rounded-full">
+                    <Check className="h-3.5 w-3.5 stroke-[3]" />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Language Selector: Hinglish & Hindi */}
+      <div className="h-glass-surface space-y-3 p-4">
+        <div>
+          <h3 className="flex items-center gap-2 text-base font-bold text-[var(--h-text)]">
+            <Languages className="h-4 w-4 text-[var(--h-accent-text)]" />
             {t.languageTitle}
           </h3>
-          <p className="text-xs text-slate-400">{t.languageDesc}</p>
+          <p className="text-xs text-[var(--h-muted)]">{t.languageDesc}</p>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
@@ -342,8 +422,8 @@ export function SettingsTab({
             onClick={() => onSetLanguage("hinglish")}
             className={`flex h-12 items-center justify-center rounded-2xl border text-sm font-extrabold transition active:scale-95 ${
               data.language === "hinglish"
-                ? "border-emerald-400 bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40"
-                : "border-slate-700 bg-slate-800 text-slate-300"
+                ? "h-accent-pill ring-1 ring-[var(--h-accent)]"
+                : "h-subtle text-[var(--h-text-2)]"
             }`}
           >
             Hinglish
@@ -353,8 +433,8 @@ export function SettingsTab({
             onClick={() => onSetLanguage("hindi")}
             className={`flex h-12 items-center justify-center rounded-2xl border text-sm font-extrabold transition active:scale-95 ${
               data.language === "hindi"
-                ? "border-emerald-400 bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40"
-                : "border-slate-700 bg-slate-800 text-slate-300"
+                ? "h-accent-pill ring-1 ring-[var(--h-accent)]"
+                : "h-subtle text-[var(--h-text-2)]"
             }`}
           >
             हिन्दी (Hindi)
@@ -363,19 +443,19 @@ export function SettingsTab({
       </div>
 
       {/* Daily Attendance Reminder (.ics) */}
-      <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
+      <div className="h-glass-surface space-y-3 p-4">
         <div>
-          <h3 className="flex items-center gap-2 text-base font-bold text-white">
-            <BellRing className="h-4 w-4 text-amber-400" />
+          <h3 className="flex items-center gap-2 text-base font-bold text-[var(--h-text)]">
+            <BellRing className="h-4 w-4 text-[var(--h-warn-text)]" />
             {t.dailyReminderTitle}
           </h3>
-          <p className="text-xs text-slate-400">{t.dailyReminderDesc}</p>
+          <p className="text-xs text-[var(--h-muted)]">{t.dailyReminderDesc}</p>
         </div>
 
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 px-3.5 py-2.5">
+        <div className="h-subtle flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5">
           <label
             htmlFor="reminder-time"
-            className="text-xs font-semibold text-slate-300"
+            className="text-xs font-semibold text-[var(--h-text-2)]"
           >
             {t.reminderTimeLabel}
           </label>
@@ -386,43 +466,57 @@ export function SettingsTab({
             onChange={(e) => {
               if (e.target.value) onSetReminderTime(e.target.value);
             }}
-            className="rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm font-bold text-white focus:border-emerald-500 focus:outline-none"
+            className="h-input rounded-xl px-3 py-1.5 text-sm font-bold focus:outline-none"
           />
         </div>
 
         <button
           type="button"
           onClick={handleDownloadIcs}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/15 text-sm font-extrabold text-amber-200 transition active:scale-[0.98] hover:bg-amber-500/25"
+          style={{
+            backgroundColor: "var(--h-warn-soft)",
+            borderColor: "var(--h-warn-border)",
+            color: "var(--h-warn-text)",
+          }}
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border text-sm font-extrabold transition active:scale-[0.98]"
         >
-          <BellRing className="h-4 w-4 text-amber-400" />
+          <BellRing className="h-4 w-4" />
           {t.downloadIcsBtn}
         </button>
       </div>
 
       {/* Security & PIN Section */}
       {data.security && (
-        <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
+        <div className="h-glass-surface space-y-3 p-4">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h3 className="flex items-center gap-2 text-base font-bold text-white">
-                <ShieldCheck className="h-4 w-4 text-emerald-400" />
+              <h3 className="flex items-center gap-2 text-base font-bold text-[var(--h-text)]">
+                <ShieldCheck className="h-4 w-4 text-[var(--h-accent-text)]" />
                 {t.pinSecurityTitle} ({data.security.ownerName})
               </h3>
-              <p className="text-xs text-slate-400">{t.pinSecurityDesc}</p>
+              <p className="text-xs text-[var(--h-muted)]">
+                {t.pinSecurityDesc}
+              </p>
             </div>
             <button
               type="button"
               onClick={onLockAppNow}
-              className="flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-700"
+              className="h-subtle flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-bold text-[var(--h-text)]"
             >
-              <Lock className="h-3.5 w-3.5 text-emerald-400" />
+              <Lock className="h-3.5 w-3.5 text-[var(--h-accent-text)]" />
               {t.lockAppBtn}
             </button>
           </div>
 
           {isAdminUnlocked && (
-            <div className="flex items-center justify-between rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+            <div
+              style={{
+                backgroundColor: "var(--h-warn-soft)",
+                borderColor: "var(--h-warn-border)",
+                color: "var(--h-warn-text)",
+              }}
+              className="flex items-center justify-between rounded-xl border px-3 py-2 text-xs"
+            >
               <span>
                 Admin Unlocked ({Math.floor(adminSecondsLeft / 60)}:
                 {String(adminSecondsLeft % 60).padStart(2, "0")})
@@ -430,7 +524,7 @@ export function SettingsTab({
               <button
                 type="button"
                 onClick={onLockAdminNow}
-                className="font-bold text-amber-300 underline"
+                className="font-bold underline"
               >
                 Lock Admin
               </button>
@@ -441,17 +535,22 @@ export function SettingsTab({
             <button
               type="button"
               onClick={() => openChangePinModal("app")}
-              className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-700 bg-slate-800 text-sm font-bold text-white transition active:scale-[0.98] hover:bg-slate-700"
+              className="h-subtle flex h-12 items-center justify-center gap-2 rounded-2xl border text-sm font-bold text-[var(--h-text)] transition active:scale-[0.98]"
             >
-              <KeyRound className="h-4 w-4 text-emerald-400" />
+              <KeyRound className="h-4 w-4 text-[var(--h-accent-text)]" />
               {t.changeAppPinBtn}
             </button>
             <button
               type="button"
               onClick={() => openChangePinModal("admin")}
-              className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-amber-500/35 bg-amber-500/10 text-sm font-bold text-amber-200 transition active:scale-[0.98] hover:bg-amber-500/20"
+              style={{
+                backgroundColor: "var(--h-warn-soft)",
+                borderColor: "var(--h-warn-border)",
+                color: "var(--h-warn-text)",
+              }}
+              className="flex h-12 items-center justify-center gap-2 rounded-2xl border text-sm font-bold transition active:scale-[0.98]"
             >
-              <KeyRound className="h-4 w-4 text-amber-400" />
+              <KeyRound className="h-4 w-4" />
               {t.changeAdminPinBtn}
             </button>
           </div>
@@ -459,39 +558,43 @@ export function SettingsTab({
       )}
 
       {/* Current Storage Summary */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
-        <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+      <div className="h-glass-surface p-4">
+        <p className="text-xs font-medium uppercase tracking-wider text-[var(--h-muted)]">
           {t.storageSummaryTitle}
         </p>
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-2.5">
-            <p className="text-lg font-extrabold text-emerald-400">
+          <div className="h-subtle rounded-xl border p-2.5">
+            <p className="text-lg font-extrabold text-[var(--h-accent-text)]">
               {staffCount}
             </p>
-            <p className="text-[11px] text-slate-400">{t.navStaff}</p>
+            <p className="text-[11px] text-[var(--h-muted)]">{t.navStaff}</p>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-2.5">
-            <p className="text-lg font-extrabold text-white">
+          <div className="h-subtle rounded-xl border p-2.5">
+            <p className="text-lg font-extrabold text-[var(--h-text)]">
               {attendanceCount}
             </p>
-            <p className="text-[11px] text-slate-400">{t.navAttendance}</p>
+            <p className="text-[11px] text-[var(--h-muted)]">
+              {t.navAttendance}
+            </p>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-2.5">
-            <p className="text-lg font-extrabold text-white">{expenseCount}</p>
-            <p className="text-[11px] text-slate-400">{t.navKharcha}</p>
+          <div className="h-subtle rounded-xl border p-2.5">
+            <p className="text-lg font-extrabold text-[var(--h-text)]">
+              {expenseCount}
+            </p>
+            <p className="text-[11px] text-[var(--h-muted)]">{t.navKharcha}</p>
           </div>
         </div>
       </div>
 
       {/* Back-Date Attendance Change Log */}
-      <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
+      <div className="h-glass-surface space-y-3 p-4">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="flex items-center gap-2 text-base font-bold text-white">
-              <History className="h-4 w-4 text-sky-400" />
+            <h3 className="flex items-center gap-2 text-base font-bold text-[var(--h-text)]">
+              <History className="h-4 w-4 text-[var(--h-info-text)]" />
               {t.changeLogTitle}
             </h3>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[var(--h-muted)]">
               ({data.changeLog.length})
             </p>
           </div>
@@ -499,7 +602,7 @@ export function SettingsTab({
             <button
               type="button"
               onClick={() => setShowAllLogs((prev) => !prev)}
-              className="text-xs font-bold text-emerald-400"
+              className="text-xs font-bold text-[var(--h-accent-text)]"
             >
               {showAllLogs ? "Kam dikhao" : "Sab dikhao"}
             </button>
@@ -507,7 +610,7 @@ export function SettingsTab({
         </div>
 
         {data.changeLog.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-800 bg-slate-950/50 px-3 py-4 text-center text-xs text-slate-500">
+          <p className="h-subtle rounded-xl border border-dashed px-3 py-4 text-center text-xs text-[var(--h-muted)]">
             Abhi tak koi back-date attendance change nahi hua hai.
           </p>
         ) : (
@@ -515,20 +618,24 @@ export function SettingsTab({
             {visibleLogs.map((entry) => (
               <div
                 key={entry.id}
-                className="rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2.5 text-xs"
+                className="h-subtle rounded-xl border px-3 py-2.5 text-xs"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-white">
+                  <span className="font-bold text-[var(--h-text)]">
                     {entry.staffName} • {entry.dateEdited}
                   </span>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-[var(--h-muted)]">
                     {formatChangeLogTime(entry.changedAt)}
                   </span>
                 </div>
-                <p className="mt-1 text-slate-300">
-                  <span className="text-slate-400">{entry.oldStatus}</span>{" "}
-                  <span className="text-emerald-400">→</span>{" "}
-                  <strong className="text-white">{entry.newStatus}</strong>
+                <p className="mt-1 text-[var(--h-text-2)]">
+                  <span className="text-[var(--h-muted)]">
+                    {entry.oldStatus}
+                  </span>{" "}
+                  <span className="text-[var(--h-accent-text)]">→</span>{" "}
+                  <strong className="text-[var(--h-text)]">
+                    {entry.newStatus}
+                  </strong>
                 </p>
               </div>
             ))}
@@ -537,12 +644,12 @@ export function SettingsTab({
       </div>
 
       {/* Excel CSV Export */}
-      <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
+      <div className="h-glass-surface space-y-3 p-4">
         <div>
-          <h3 className="text-base font-bold text-white">
+          <h3 className="text-base font-bold text-[var(--h-text)]">
             {t.csvExportTitle}
           </h3>
-          <p className="text-xs text-slate-400">{t.csvExportDesc}</p>
+          <p className="text-xs text-[var(--h-muted)]">{t.csvExportDesc}</p>
         </div>
 
         <MonthNavigator
@@ -555,7 +662,7 @@ export function SettingsTab({
         <button
           type="button"
           onClick={handleExportCsv}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 text-sm font-extrabold text-slate-950 transition active:scale-[0.98] hover:bg-emerald-400"
+          className="h-accent-btn flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-extrabold transition active:scale-[0.98]"
         >
           <FileSpreadsheet className="h-5 w-5" />
           {getMonthLabel(csvYear, csvMonthIndex)} CSV Download
@@ -563,30 +670,30 @@ export function SettingsTab({
       </div>
 
       {/* JSON Backup & Restore */}
-      <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
+      <div className="h-glass-surface space-y-3 p-4">
         <div>
-          <h3 className="text-base font-bold text-white">
+          <h3 className="text-base font-bold text-[var(--h-text)]">
             {t.jsonBackupTitle}
           </h3>
-          <p className="text-xs text-slate-400">{t.jsonBackupDesc}</p>
+          <p className="text-xs text-[var(--h-muted)]">{t.jsonBackupDesc}</p>
         </div>
 
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <button
             type="button"
             onClick={handleExportJson}
-            className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-700 bg-slate-800 text-sm font-bold text-white transition active:scale-[0.98] hover:bg-slate-700"
+            className="h-subtle flex h-12 items-center justify-center gap-2 rounded-2xl border text-sm font-bold text-[var(--h-text)] transition active:scale-[0.98]"
           >
-            <Download className="h-4 w-4 text-emerald-400" />
+            <Download className="h-4 w-4 text-[var(--h-accent-text)]" />
             JSON Backup Export
           </button>
 
           <button
             type="button"
             onClick={handleImportButtonClick}
-            className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-700 bg-slate-800 text-sm font-bold text-white transition active:scale-[0.98] hover:bg-slate-700"
+            className="h-subtle flex h-12 items-center justify-center gap-2 rounded-2xl border text-sm font-bold text-[var(--h-text)] transition active:scale-[0.98]"
           >
-            <Upload className="h-4 w-4 text-sky-400" />
+            <Upload className="h-4 w-4 text-[var(--h-info-text)]" />
             JSON Backup Import
           </button>
         </div>
@@ -601,19 +708,19 @@ export function SettingsTab({
       </div>
 
       {/* PWA Home Screen Tip */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
+      <div className="h-glass-surface p-4">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+          <div className="h-accent-pill flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
             <Smartphone className="h-5 w-5" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white">
+            <h3 className="text-sm font-bold text-[var(--h-text)]">
               Android Home Screen par Install Karein
             </h3>
-            <p className="mt-1 text-xs leading-relaxed text-slate-400">
+            <p className="mt-1 text-xs leading-relaxed text-[var(--h-muted)]">
               Chrome mein upar right corner ke <strong>⋮</strong> menu par tap
               karein aur{" "}
-              <strong className="text-slate-200">
+              <strong className="text-[var(--h-text)]">
                 Add to Home screen / Install app
               </strong>{" "}
               chunein. Data sirf aapke phone mein save hota hai — bina internet
@@ -624,13 +731,19 @@ export function SettingsTab({
       </div>
 
       {/* Clear All Data */}
-      <div className="rounded-2xl border border-rose-500/30 bg-rose-950/20 p-4">
+      <div
+        style={{
+          backgroundColor: "var(--h-danger-soft)",
+          borderColor: "var(--h-danger-border)",
+        }}
+        className="rounded-2xl border p-4"
+      >
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold text-rose-300">
+            <h3 className="text-sm font-bold text-[var(--h-danger-text)]">
               {t.clearAllTitle}
             </h3>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[var(--h-muted)]">
               Sab staff, attendance, advance, kharche, log aur PIN settings
               delete hongi
             </p>
@@ -639,7 +752,11 @@ export function SettingsTab({
             <button
               type="button"
               onClick={() => setConfirmClearOpen(true)}
-              className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 text-xs font-bold text-rose-300 transition active:scale-95 hover:bg-rose-500/25"
+              style={{
+                borderColor: "var(--h-danger-border)",
+                color: "var(--h-danger-text)",
+              }}
+              className="h-subtle flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold transition active:scale-95"
             >
               <Trash2 className="h-4 w-4" />
               {t.clearAllBtn}
@@ -648,8 +765,8 @@ export function SettingsTab({
         </div>
 
         {confirmClearOpen && (
-          <div className="mt-3 rounded-xl border border-rose-500/40 bg-slate-950/80 p-3">
-            <p className="text-xs font-semibold text-rose-200">
+          <div className="h-subtle mt-3 rounded-xl border p-3">
+            <p className="text-xs font-semibold text-[var(--h-danger-text)]">
               Pakka delete karna hai? Pehle JSON Backup download karna achha
               rahega — ye action wapas nahi ho sakta.
             </p>
@@ -657,14 +774,14 @@ export function SettingsTab({
               <button
                 type="button"
                 onClick={() => setConfirmClearOpen(false)}
-                className="flex-1 rounded-xl bg-slate-800 py-2.5 text-xs font-bold text-slate-200"
+                className="h-subtle flex-1 rounded-xl border py-2.5 text-xs font-bold text-[var(--h-text)]"
               >
                 Nahi, Ruko
               </button>
               <button
                 type="button"
                 onClick={handleConfirmClearAll}
-                className="flex-1 rounded-xl bg-rose-500 py-2.5 text-xs font-extrabold text-white"
+                className="flex-1 rounded-xl bg-rose-600 py-2.5 text-xs font-extrabold text-white"
               >
                 Haan, Sab Delete Karo
               </button>
@@ -676,16 +793,16 @@ export function SettingsTab({
       {/* Change PIN Modal */}
       {pinModalType && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={() => setPinModalType(null)}
         >
           <form
             onSubmit={handlePinChangeSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-t-3xl border border-slate-800 bg-slate-900 p-5 pb-7 shadow-2xl sm:rounded-3xl"
+            className="h-glass-modal h-animate-modal w-full max-w-md rounded-t-3xl p-5 pb-7 sm:rounded-3xl"
           >
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-white">
+              <h3 className="text-lg font-bold text-[var(--h-text)]">
                 {pinModalType === "app"
                   ? t.changeAppPinBtn
                   : t.changeAdminPinBtn}
@@ -694,7 +811,7 @@ export function SettingsTab({
                 type="button"
                 onClick={() => setPinModalType(null)}
                 aria-label="Band karein"
-                className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-800 text-slate-300"
+                className="h-subtle flex h-10 w-10 items-center justify-center rounded-xl border text-[var(--h-text-2)]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -702,7 +819,7 @@ export function SettingsTab({
 
             <div className="space-y-3">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-300">
+                <label className="mb-1 block text-xs font-semibold text-[var(--h-text-2)]">
                   Purana {pinModalType === "app" ? "App PIN" : "Admin PIN"}
                 </label>
                 <input
@@ -718,13 +835,13 @@ export function SettingsTab({
                   }}
                   placeholder="••••"
                   autoFocus
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-3 text-center text-lg font-extrabold tracking-[0.4em] text-white"
+                  className="h-input w-full rounded-xl px-3.5 py-3 text-center text-lg font-extrabold tracking-[0.4em]"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-300">
+                  <label className="mb-1 block text-xs font-semibold text-[var(--h-text-2)]">
                     Naya PIN (4 digits)
                   </label>
                   <input
@@ -739,11 +856,11 @@ export function SettingsTab({
                       setPinModalError("");
                     }}
                     placeholder="••••"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-center text-lg font-extrabold tracking-[0.4em] text-white"
+                    className="h-input w-full rounded-xl px-3 py-3 text-center text-lg font-extrabold tracking-[0.4em]"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-300">
+                  <label className="mb-1 block text-xs font-semibold text-[var(--h-text-2)]">
                     Dobara Daalein
                   </label>
                   <input
@@ -758,14 +875,21 @@ export function SettingsTab({
                       setPinModalError("");
                     }}
                     placeholder="••••"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-center text-lg font-extrabold tracking-[0.4em] text-white"
+                    className="h-input w-full rounded-xl px-3 py-3 text-center text-lg font-extrabold tracking-[0.4em]"
                   />
                 </div>
               </div>
             </div>
 
             {pinModalError && (
-              <p className="mt-3 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-300">
+              <p
+                style={{
+                  backgroundColor: "var(--h-danger-soft)",
+                  borderColor: "var(--h-danger-border)",
+                  color: "var(--h-danger-text)",
+                }}
+                className="mt-3 rounded-xl border px-3 py-2 text-xs font-semibold"
+              >
                 {pinModalError}
               </p>
             )}
@@ -773,7 +897,7 @@ export function SettingsTab({
             <button
               type="submit"
               disabled={isUpdatingPin}
-              className="mt-5 flex h-12 w-full items-center justify-center rounded-2xl bg-emerald-500 text-base font-extrabold text-slate-950 transition active:scale-95 disabled:opacity-50"
+              className="h-accent-btn mt-5 flex h-12 w-full items-center justify-center rounded-2xl text-base font-extrabold transition active:scale-95 disabled:opacity-50"
             >
               {isUpdatingPin ? "Update Ho Raha Hai..." : "PIN Update Karein"}
             </button>

@@ -29,19 +29,19 @@ export function CategoryPieChart({
   let cumulativeFraction = 0;
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
+    <div className="h-glass-surface p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-bold text-slate-100">
+        <h3 className="text-sm font-bold text-[var(--h-text)]">
           {t.categoryWiseExpense}
         </h3>
-        <span className="text-xs text-slate-400">
+        <span className="text-xs text-[var(--h-muted)]">
           {items.length} {items.length === 1 ? "category" : "categories"}
         </span>
       </div>
 
       {totalAmount <= 0 || items.length === 0 ? (
-        <p className="py-4 text-center text-sm text-slate-400">
-          Is mahine koi kharcha nahi hai.
+        <p className="py-4 text-center text-sm text-[var(--h-muted)]">
+          {t.noExpensesYet}
         </p>
       ) : (
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
@@ -58,7 +58,7 @@ export function CategoryPieChart({
                 cy="50"
                 r={radius}
                 fill="transparent"
-                stroke="#1e293b"
+                stroke="var(--h-subtle)"
                 strokeWidth="16"
               />
               {items.map((item) => {
@@ -84,10 +84,10 @@ export function CategoryPieChart({
               })}
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--h-muted)]">
                 Total
               </span>
-              <span className="max-w-full truncate text-sm font-extrabold text-white">
+              <span className="max-w-full truncate text-sm font-extrabold text-[var(--h-text)]">
                 {formatINR(totalAmount)}
               </span>
             </div>
@@ -100,20 +100,20 @@ export function CategoryPieChart({
               return (
                 <div key={item.category} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-1.5 font-semibold text-slate-200">
+                    <span className="flex items-center gap-1.5 font-semibold text-[var(--h-text-2)]">
                       <span>{meta.emoji}</span>
                       <span>
                         {getExpenseCategoryLabel(item.category, language)}
                       </span>
-                      <span className="text-[11px] font-normal text-slate-400">
+                      <span className="text-[11px] font-normal text-[var(--h-muted)]">
                         ({Math.round(item.percentage)}%)
                       </span>
                     </span>
-                    <span className="font-bold text-white">
+                    <span className="font-bold text-[var(--h-text)]">
                       {formatINR(item.total)}
                     </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--h-subtle)]">
                     <div
                       className="h-full rounded-full transition-all duration-300"
                       style={{
