@@ -14,6 +14,7 @@ import {
   ExpenseRecord,
   HisaabData,
   OvertimeRecord,
+  SalaryType,
   SecurityConfig,
   StaffMember,
   StaffMonthSummary,
@@ -28,7 +29,10 @@ export function createDefaultMainStaff(): StaffMember {
     id: DEFAULT_MAIN_STAFF_ID,
     name: "Main",
     mobile: undefined,
+    salaryType: "monthly",
     monthlySalary: null,
+    dailyRate: null,
+    holidayPaid: true,
     overtimeRate: null,
     createdAt: now,
     updatedAt: now,
@@ -36,7 +40,7 @@ export function createDefaultMainStaff(): StaffMember {
 }
 
 export const EMPTY_HISAAB_DATA: HisaabData = {
-  version: 6,
+  version: 7,
   staff: [createDefaultMainStaff()],
   staffAttendance: {
     [DEFAULT_MAIN_STAFF_ID]: {},
@@ -252,7 +256,7 @@ export function loadHisaabData(): HisaabData {
     if (
       parsed &&
       typeof parsed === "object" &&
-      (parsed as { version?: number }).version !== 6
+      (parsed as { version?: number }).version !== 7
     ) {
       saveHisaabData(sanitized);
     }
@@ -313,6 +317,13 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
       if (seenStaffIds.has(id)) continue;
       seenStaffIds.add(id);
 
+      const salaryType: SalaryType =
+        s.salaryType === "daily" ? "daily" : "monthly";
+      const holidayPaid =
+        typeof s.holidayPaid === "boolean"
+          ? s.holidayPaid
+          : salaryType === "monthly";
+
       cleanStaff.push({
         id,
         name,
@@ -320,7 +331,10 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
           typeof s.mobile === "string" && s.mobile.trim()
             ? s.mobile.trim()
             : undefined,
+        salaryType,
         monthlySalary: sanitizePositiveNumber(s.monthlySalary),
+        dailyRate: sanitizePositiveNumber(s.dailyRate),
+        holidayPaid,
         overtimeRate: sanitizePositiveNumber(s.overtimeRate),
         createdAt: typeof s.createdAt === "string" ? s.createdAt : now,
         updatedAt: typeof s.updatedAt === "string" ? s.updatedAt : now,
@@ -504,7 +518,7 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
   const cleanProfile = sanitizeAdminProfile(obj.profile, cleanSecurity);
 
   return {
-    version: 6,
+    version: 7,
     staff: cleanStaff,
     staffAttendance: cleanStaffAttendance,
     advances: cleanAdvances,
@@ -639,14 +653,16 @@ export function buildMonthCsv(data: HisaabData, monthKey: string): string {
     csvRow([
       "Staff Name",
       "Mobile",
-      "Monthly Salary (INR)",
+      "Salary Type",
+      "Rate (INR)",
+      "Holiday Paid",
       "OT Rate (INR/hr)",
       "Days in Month",
       "Present",
       "Half Day (0.5)",
       "Absent",
       "Leave",
-      "Holiday (Paid)",
+      "Holiday",
       "Working Days",
       "Earned Salary (INR)",
       "Overtime Hours",
@@ -661,7 +677,9 @@ export function buildMonthCsv(data: HisaabData, monthKey: string): string {
       csvRow([
         summary.staffName,
         summary.mobile ?? "",
-        summary.monthlySalary !== null ? summary.monthlySalary : "Not Set",
+        summary.salaryType === "daily" ? "Per Day" : "Monthly",
+        summary.salaryRate !== null ? summary.salaryRate : "Not Set",
+        summary.holidayPaid ? "Yes" : "No",
         summary.overtimeRate !== null ? summary.overtimeRate : "Not Set",
         summary.daysInMonth,
         summary.present,

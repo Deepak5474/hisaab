@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Download, Share2, X } from "lucide-react";
+import { formatStaffRateText } from "@/lib/attendance";
 import { formatDaysCount, formatINR, getMonthLabelFromKey } from "@/lib/format";
 import { getStrings } from "@/lib/i18n";
 import {
@@ -247,11 +248,17 @@ export function SalarySlipModal({
             <div className="h-subtle divide-y divide-[var(--h-border)] rounded-xl border px-3 text-xs">
               <div className="flex justify-between py-2">
                 <span className="text-[var(--h-muted)]">
-                  {t.slipMonthlySalary}
+                  {summary.salaryType === "daily"
+                    ? t.salaryTypeDaily
+                    : t.salaryTypeMonthly}
                 </span>
                 <span className="font-bold text-[var(--h-text-2)]">
-                  {summary.monthlySalary !== null
-                    ? formatINR(summary.monthlySalary)
+                  {summary.salaryRate !== null
+                    ? formatStaffRateText(
+                        summary.salaryType,
+                        summary.salaryRate,
+                        language
+                      )
                     : "—"}
                 </span>
               </div>

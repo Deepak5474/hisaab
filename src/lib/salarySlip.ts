@@ -1,3 +1,4 @@
+import { formatStaffRateText } from "@/lib/attendance";
 import { formatDaysCount, formatINR, getMonthLabelFromKey } from "@/lib/format";
 import { getStrings } from "@/lib/i18n";
 import { AppLanguage, AppTheme, StaffMonthSummary } from "@/types/hisaab";
@@ -325,6 +326,14 @@ export async function renderSalarySlipPng(
   ctx.strokeStyle = p.cardBorder;
   ctx.stroke();
 
+  const rateDisplay = formatStaffRateText(
+    summary.salaryType,
+    summary.salaryRate,
+    language
+  );
+  const salaryTypeBadge =
+    summary.salaryType === "daily" ? t.salaryTypeDaily : t.salaryTypeMonthly;
+
   const rows: Array<{
     label: string;
     value: string;
@@ -332,11 +341,8 @@ export async function renderSalarySlipPng(
     isTotal?: boolean;
   }> = [
     {
-      label: t.slipMonthlySalary,
-      value:
-        summary.monthlySalary !== null
-          ? formatINR(summary.monthlySalary)
-          : "—",
+      label: `${salaryTypeBadge}`,
+      value: summary.salaryRate !== null ? rateDisplay : "—",
       color: p.text,
     },
     {
@@ -436,9 +442,9 @@ export function buildSalarySlipText(payload: SalarySlipPayload): string {
     `${t.slipHoliday}: ${summary.holiday}`,
     `${t.slipWorkingDays}: ${formatDaysCount(summary.workingDays)} / ${summary.daysInMonth}`,
     "",
-    `${t.slipMonthlySalary}: ${
-      summary.monthlySalary !== null ? formatINR(summary.monthlySalary) : "—"
-    }`,
+    `${
+      summary.salaryType === "daily" ? t.salaryTypeDaily : t.salaryTypeMonthly
+    }: ${formatStaffRateText(summary.salaryType, summary.salaryRate, language)}`,
     `${t.slipEarnedSalary}: ${
       summary.earnedSalary !== null ? formatINR(summary.earnedSalary) : "—"
     }`,

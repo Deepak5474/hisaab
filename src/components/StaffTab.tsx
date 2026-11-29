@@ -13,6 +13,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { formatStaffRateText, getStaffRate } from "@/lib/attendance";
 import { formatINR } from "@/lib/format";
 import { getStrings } from "@/lib/i18n";
 import {
@@ -22,6 +23,7 @@ import {
   AttendanceRecord,
   BonusRecord,
   OvertimeRecord,
+  SalaryType,
   StaffMember,
 } from "@/types/hisaab";
 import { StaffDetailView } from "./StaffDetailView";
@@ -39,7 +41,10 @@ interface StaffTabProps {
   onAddStaff: (payload: {
     name: string;
     mobile?: string;
+    salaryType: SalaryType;
     monthlySalary: number | null;
+    dailyRate: number | null;
+    holidayPaid: boolean;
     overtimeRate: number | null;
   }) => void;
   onUpdateStaff: (
@@ -47,7 +52,10 @@ interface StaffTabProps {
     payload: {
       name: string;
       mobile?: string;
+      salaryType: SalaryType;
       monthlySalary: number | null;
+      dailyRate: number | null;
+      holidayPaid: boolean;
       overtimeRate: number | null;
     }
   ) => void;
@@ -107,7 +115,9 @@ export function StaffTab({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [nameInput, setNameInput] = useState("");
   const [mobileInput, setMobileInput] = useState("");
+  const [salaryTypeInput, setSalaryTypeInput] = useState<SalaryType>("monthly");
   const [salaryInput, setSalaryInput] = useState("");
+  const [holidayPaidInput, setHolidayPaidInput] = useState(true);
   const [otRateInput, setOtRateInput] = useState("");
   const [formError, setFormError] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -150,20 +160,26 @@ export function StaffTab({
     setEditingId(null);
     setNameInput("");
     setMobileInput("");
+    setSalaryTypeInput("monthly");
     setSalaryInput("");
+    setHolidayPaidInput(true);
     setOtRateInput("");
     setFormError("");
     setIsFormOpen(true);
   };
 
   const openEditForm = (member: StaffMember) => {
+    const type: SalaryType = member.salaryType === "daily" ? "daily" : "monthly";
+    const rate = getStaffRate(member);
     setEditingId(member.id);
     setNameInput(member.name);
     setMobileInput(member.mobile ?? "");
-    setSalaryInput(
-      member.monthlySalary !== null && member.monthlySalary !== undefined
-        ? String(member.monthlySalary)
-        : ""
+    setSalaryTypeInput(type);
+    setSalaryInput(rate !== null ? String(rate) : "");
+    setHolidayPaidInput(
+      typeof member.holidayPaid === "boolean"
+        ? member.holidayPaid
+        : type === "monthly"
     );
     setOtRateInput(
       member.overtimeRate !== null && member.overtimeRate !== undefined
@@ -174,6 +190,13 @@ export function StaffTab({
     setIsFormOpen(true);
   };
 
+  const handleSelectSalaryType = (nextType: SalaryType) => {
+    setSalaryTypeInput(nextType);
+    // Default Yes for Monthly and No for Per Day when creating or switching
+    setHolidayPaidInput(nextType === "monthly");
+    setFormError("");
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = nameInput.trim();
@@ -182,14 +205,18 @@ export function StaffTab({
       return;
     }
 
-    let parsedSalary: number | null = null;
+    let parsedRate: number | null = null;
     if (salaryInput.trim()) {
       const val = Number(salaryInput.trim());
       if (!Number.isFinite(val) || val <= 0) {
-        setFormError("Sahi monthly salary daalein (ya khali chhodein).");
+        setFormError(
+          salaryTypeInput === "daily"
+            ? "Sahi daily rate daalein (ya khali chhodein)."
+            : "Sahi monthly salary daalein (ya khali chhodein)."
+        );
         return;
       }
-      parsedSalary = Math.round(val * 100) / 100;
+      parsedRate = Math.round(val * 100) / 100;
     }
 
     let parsedOtRate: number | null = null;
@@ -205,7 +232,10 @@ export function StaffTab({
     const payload = {
       name: trimmedName,
       mobile: mobileInput.trim() || undefined,
-      monthlySalary: parsedSalary,
+      salaryType: salaryTypeInput,
+      monthlySalary: salaryTypeInput === "monthly" ? parsedRate : null,
+      dailyRate: salaryTypeInput === "daily" ? parsedRate : null,
+      holidayPaid: holidayPaidInput,
       overtimeRate: parsedOtRate,
     };
 
@@ -258,6 +288,12 @@ export function StaffTab({
         {staff.map((member) => {
           const isConfirmingDelete = confirmDeleteId === member.id;
           const canDelete = staff.length > 1;
+          const memberRate = getStaffRate(member);
+          const rateLabel = formatStaffRateText(
+            member.salaryType,
+            memberRate,
+            language
+          );
 
           return (
             <div key={member.id} className="h-glass-surface p-4">
@@ -274,7 +310,7 @@ export function StaffTab({
                     <p className="truncate text-base font-bold text-[var(--h-text)]">
                       {member.name}
                     </p>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--h-muted)]">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--h-muted)]">
                       {member.mobile && (
                         <span className="flex items-center gap-1">
                           <Phone className="h-3 w-3" />
@@ -283,14 +319,15 @@ export function StaffTab({
                       )}
                       <span
                         className={
-                          member.monthlySalary
+                          memberRate
                             ? "font-semibold text-[var(--h-accent-text)]"
                             : "text-[var(--h-muted)]"
                         }
                       >
-                        {member.monthlySalary
-                          ? `${formatINR(member.monthlySalary)} / ${t.perMonth}`
-                          : t.noSalarySet}
+                        {rateLabel}
+                      </span>
+                      <span className="rounded bg-black/15 px-1.5 py-0.5 text-[10px] font-semibold">
+                        {member.holidayPaid ? "Holiday Paid" : "Holiday Unpaid"}
                       </span>
                     </div>
                   </div>
@@ -456,10 +493,42 @@ export function StaffTab({
                 />
               </div>
 
+              <div>
+                <p className="mb-1.5 text-xs font-semibold text-[var(--h-text-2)]">
+                  {t.salaryTypeLabel}
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleSelectSalaryType("monthly")}
+                    className={`flex h-11 items-center justify-center rounded-xl border text-xs font-extrabold transition ${
+                      salaryTypeInput === "monthly"
+                        ? "h-accent-pill ring-1 ring-[var(--h-accent)]"
+                        : "h-subtle text-[var(--h-text-2)]"
+                    }`}
+                  >
+                    {t.salaryTypeMonthly}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSelectSalaryType("daily")}
+                    className={`flex h-11 items-center justify-center rounded-xl border text-xs font-extrabold transition ${
+                      salaryTypeInput === "daily"
+                        ? "h-accent-pill ring-1 ring-[var(--h-accent)]"
+                        : "h-subtle text-[var(--h-text-2)]"
+                    }`}
+                  >
+                    {t.salaryTypeDaily}
+                  </button>
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-[var(--h-text-2)]">
-                    Monthly Salary ₹ (Optional)
+                    {salaryTypeInput === "daily"
+                      ? "Daily Rate ₹ (Optional)"
+                      : "Monthly Salary ₹ (Optional)"}
                   </label>
                   <input
                     type="number"
@@ -471,7 +540,7 @@ export function StaffTab({
                       setSalaryInput(e.target.value);
                       setFormError("");
                     }}
-                    placeholder="15000"
+                    placeholder={salaryTypeInput === "daily" ? "400" : "15000"}
                     className="h-input w-full rounded-xl px-3 py-3 text-base font-bold"
                   />
                 </div>
@@ -492,6 +561,36 @@ export function StaffTab({
                     placeholder="100"
                     className="h-input w-full rounded-xl px-3 py-3 text-base font-bold"
                   />
+                </div>
+              </div>
+
+              <div className="h-subtle flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5">
+                <span className="text-xs font-semibold text-[var(--h-text)]">
+                  {t.holidayPaidQuestion}
+                </span>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setHolidayPaidInput(true)}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${
+                      holidayPaidInput
+                        ? "h-accent-btn border-transparent"
+                        : "h-subtle text-[var(--h-muted)]"
+                    }`}
+                  >
+                    Yes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHolidayPaidInput(false)}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${
+                      !holidayPaidInput
+                        ? "h-accent-btn border-transparent"
+                        : "h-subtle text-[var(--h-muted)]"
+                    }`}
+                  >
+                    No
+                  </button>
                 </div>
               </div>
             </div>

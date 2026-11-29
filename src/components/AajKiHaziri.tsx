@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { CalendarCheck2, MessageSquare } from "lucide-react";
-import { formatFriendlyDate, formatINR, getTodayKey } from "@/lib/format";
+import { formatStaffRateText, getStaffRate } from "@/lib/attendance";
+import { formatFriendlyDate, getTodayKey } from "@/lib/format";
 import { getStatusLabel, getStrings } from "@/lib/i18n";
 import { getStatusThemeClasses } from "@/lib/themes";
 import {
@@ -135,9 +136,15 @@ export function AajKiHaziri({
                     <p className="truncate text-sm font-extrabold text-[var(--h-text)]">
                       {member.name}
                     </p>
-                    {member.monthlySalary ? (
+                    {getStaffRate(member) !== null ? (
                       <span className="text-[11px] font-medium text-[var(--h-muted)]">
-                        ({formatINR(member.monthlySalary)})
+                        (
+                        {formatStaffRateText(
+                          member.salaryType,
+                          getStaffRate(member),
+                          language
+                        )}
+                        )
                       </span>
                     ) : null}
                   </div>

@@ -12,11 +12,16 @@ export interface AttendanceRecord {
   updatedAt: string;
 }
 
+export type SalaryType = "monthly" | "daily";
+
 export interface StaffMember {
   id: string;
   name: string;
   mobile?: string;
+  salaryType: SalaryType;
   monthlySalary?: number | null;
+  dailyRate?: number | null;
+  holidayPaid: boolean;
   overtimeRate?: number | null;
   createdAt: string;
   updatedAt: string;
@@ -77,7 +82,11 @@ export interface StaffMonthSummary {
   staffId: string;
   staffName: string;
   mobile?: string;
+  salaryType: SalaryType;
+  salaryRate: number | null;
   monthlySalary: number | null;
+  dailyRate: number | null;
+  holidayPaid: boolean;
   overtimeRate: number | null;
   monthKey: string;
   daysInMonth: number;
@@ -135,7 +144,7 @@ export type AppTheme =
   | "ios_glass";
 
 export interface HisaabData {
-  version: 6;
+  version: 7;
   staff: StaffMember[];
   staffAttendance: Record<string, Record<string, AttendanceRecord>>;
   advances: AdvanceRecord[];

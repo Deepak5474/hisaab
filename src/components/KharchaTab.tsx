@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
+  FileSpreadsheet,
+  FileText,
   IndianRupee,
   Pencil,
   Plus,
@@ -11,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_MAP } from "@/lib/constants";
+import { exportKharchaExcel, exportKharchaPdf } from "@/lib/exportReports";
 import {
   formatFriendlyDate,
   formatINR,
@@ -19,14 +22,16 @@ import {
   toMonthKey,
 } from "@/lib/format";
 import { getExpenseCategoryLabel, getStrings } from "@/lib/i18n";
-import { AppLanguage, ExpenseCategory, ExpenseRecord } from "@/types/hisaab";
+import {
+  ExpenseCategory,
+  ExpenseRecord,
+  HisaabData,
+} from "@/types/hisaab";
 import { CategoryPieChart, CategoryTotalItem } from "./CategoryPieChart";
 import { MonthNavigator } from "./MonthNavigator";
 
 interface KharchaTabProps {
-  expenses: ExpenseRecord[];
-  monthlyBudget: number | null;
-  language: AppLanguage;
+  data: HisaabData;
   onAddExpense: (payload: {
     amount: number;
     category: ExpenseCategory;
@@ -48,19 +53,20 @@ interface KharchaTabProps {
 }
 
 export function KharchaTab({
-  expenses,
-  monthlyBudget,
-  language,
+  data,
   onAddExpense,
   onUpdateExpense,
   onDeleteExpense,
   onSetBudget,
   onRequireAdmin,
 }: KharchaTabProps) {
+  const { expenses, monthlyBudget, language } = data;
   const t = getStrings(language);
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [monthIndex, setMonthIndex] = useState(now.getMonth());
+  const [exporting, setExporting] = useState<"excel" | "pdf" | null>(null);
+  const [exportStatus, setExportStatus] = useState("");
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -330,6 +336,61 @@ export function KharchaTab({
               </p>
             )}
           </div>
+        )}
+
+        {/* Excel & PDF Export Buttons */}
+        <div className="mt-3 grid grid-cols-2 gap-2 border-t border-[var(--h-border)] pt-3">
+          <button
+            type="button"
+            disabled={exporting !== null}
+            onClick={async () => {
+              setExporting("excel");
+              setExportStatus("");
+              try {
+                const res = await exportKharchaExcel(data, monthKey);
+                if (res === "downloaded") {
+                  setExportStatus("Excel (.xlsx) download ho gayi!");
+                }
+              } catch {
+                setExportStatus("Excel export nahi ho paya.");
+              } finally {
+                setExporting(null);
+              }
+            }}
+            className="h-subtle flex h-11 items-center justify-center gap-2 rounded-xl border text-xs font-extrabold text-[var(--h-text)] transition active:scale-95 disabled:opacity-50"
+          >
+            <FileSpreadsheet className="h-4 w-4 text-[var(--h-accent-text)]" />
+            <span>{exporting === "excel" ? "..." : t.excelBtn}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={exporting !== null}
+            onClick={async () => {
+              setExporting("pdf");
+              setExportStatus("");
+              try {
+                const res = await exportKharchaPdf(data, monthKey);
+                if (res === "downloaded") {
+                  setExportStatus("PDF report download ho gaya!");
+                }
+              } catch {
+                setExportStatus("PDF export nahi ho paya.");
+              } finally {
+                setExporting(null);
+              }
+            }}
+            className="h-accent-btn flex h-11 items-center justify-center gap-2 rounded-xl text-xs font-extrabold transition active:scale-95 disabled:opacity-50"
+          >
+            <FileText className="h-4 w-4" />
+            <span>{exporting === "pdf" ? "..." : t.pdfBtn}</span>
+          </button>
+        </div>
+
+        {exportStatus && (
+          <p className="mt-2 text-center text-[11px] font-semibold text-[var(--h-accent-text)]">
+            {exportStatus}
+          </p>
         )}
       </div>
 

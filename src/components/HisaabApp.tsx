@@ -29,6 +29,7 @@ import {
   AttendanceStatus,
   ExpenseCategory,
   HisaabData,
+  SalaryType,
   SecurityConfig,
 } from "@/types/hisaab";
 import { AdminPinModal } from "./AdminPinModal";
@@ -291,7 +292,10 @@ export function HisaabApp() {
   const handleAddStaff = (payload: {
     name: string;
     mobile?: string;
+    salaryType: SalaryType;
     monthlySalary: number | null;
+    dailyRate: number | null;
+    holidayPaid: boolean;
     overtimeRate: number | null;
   }) => {
     const now = new Date().toISOString();
@@ -304,7 +308,10 @@ export function HisaabApp() {
           id,
           name: payload.name,
           mobile: payload.mobile,
+          salaryType: payload.salaryType,
           monthlySalary: payload.monthlySalary,
+          dailyRate: payload.dailyRate,
+          holidayPaid: payload.holidayPaid,
           overtimeRate: payload.overtimeRate,
           createdAt: now,
           updatedAt: now,
@@ -323,7 +330,10 @@ export function HisaabApp() {
     payload: {
       name: string;
       mobile?: string;
+      salaryType: SalaryType;
       monthlySalary: number | null;
+      dailyRate: number | null;
+      holidayPaid: boolean;
       overtimeRate: number | null;
     }
   ) => {
@@ -335,7 +345,10 @@ export function HisaabApp() {
               ...member,
               name: payload.name,
               mobile: payload.mobile,
+              salaryType: payload.salaryType,
               monthlySalary: payload.monthlySalary,
+              dailyRate: payload.dailyRate,
+              holidayPaid: payload.holidayPaid,
               overtimeRate: payload.overtimeRate,
               updatedAt: new Date().toISOString(),
             }
@@ -798,9 +811,7 @@ export function HisaabApp() {
 
             {activeTab === "kharcha" && (
               <KharchaTab
-                expenses={data.expenses}
-                monthlyBudget={data.monthlyBudget}
-                language={data.language}
+                data={data}
                 onAddExpense={handleAddExpense}
                 onUpdateExpense={handleUpdateExpense}
                 onDeleteExpense={handleDeleteExpense}

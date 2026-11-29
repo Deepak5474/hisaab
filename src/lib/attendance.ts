@@ -1,9 +1,12 @@
+import { formatINR } from "@/lib/format";
 import {
   AdvanceRecord,
+  AppLanguage,
   AttendanceRecord,
   BonusRecord,
   HisaabData,
   OvertimeRecord,
+  SalaryType,
   StaffMember,
   StaffMonthSummary,
 } from "@/types/hisaab";
@@ -20,6 +23,34 @@ export function getDaysInMonthFromKey(monthKey: string): number {
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+export function getStaffRate(member: {
+  salaryType?: SalaryType;
+  monthlySalary?: number | null;
+  dailyRate?: number | null;
+}): number | null {
+  const type: SalaryType = member.salaryType === "daily" ? "daily" : "monthly";
+  const raw = type === "daily" ? member.dailyRate : member.monthlySalary;
+  return typeof raw === "number" && raw > 0 ? raw : null;
+}
+
+export function formatStaffRateText(
+  salaryType: SalaryType,
+  rate: number | null,
+  language: AppLanguage
+): string {
+  if (rate === null || rate <= 0) {
+    return language === "hindi" ? "सैलरी सेट नहीं" : "Salary set nahi";
+  }
+  if (salaryType === "daily") {
+    return language === "hindi"
+      ? `${formatINR(rate)} / दिन`
+      : `${formatINR(rate)} / din`;
+  }
+  return language === "hindi"
+    ? `${formatINR(rate)} / महीना`
+    : `${formatINR(rate)} / mahina`;
 }
 
 export function computeStaffMonthSummary(
@@ -48,19 +79,38 @@ export function computeStaffMonthSummary(
     }
   }
 
-  // Half Day counts as 0.5 and Holiday counts as paid (1)
-  const workingDays = present + halfDay * 0.5 + holiday;
-  const salary =
+  const salaryType: SalaryType =
+    member.salaryType === "daily" ? "daily" : "monthly";
+  const holidayPaid =
+    typeof member.holidayPaid === "boolean"
+      ? member.holidayPaid
+      : salaryType === "monthly";
+
+  // Half Day counts as 0.5; Holiday counts as 1 only when holidayPaid is true
+  const workingDays = present + halfDay * 0.5 + (holidayPaid ? holiday : 0);
+
+  const monthlySalary =
     typeof member.monthlySalary === "number" && member.monthlySalary > 0
       ? member.monthlySalary
       : null;
+  const dailyRate =
+    typeof member.dailyRate === "number" && member.dailyRate > 0
+      ? member.dailyRate
+      : null;
+  const salaryRate = salaryType === "daily" ? dailyRate : monthlySalary;
+
   const overtimeRate =
     typeof member.overtimeRate === "number" && member.overtimeRate > 0
       ? member.overtimeRate
       : null;
 
-  const earnedSalary =
-    salary !== null ? round2((salary / daysInMonth) * workingDays) : null;
+  let earnedSalary: number | null = null;
+  if (salaryRate !== null) {
+    earnedSalary =
+      salaryType === "daily"
+        ? round2(salaryRate * workingDays)
+        : round2((salaryRate / daysInMonth) * workingDays);
+  }
 
   let overtimeHours = 0;
   let overtimeTotal = 0;
@@ -103,7 +153,11 @@ export function computeStaffMonthSummary(
     staffId: member.id,
     staffName: member.name,
     mobile: member.mobile,
-    monthlySalary: salary,
+    salaryType,
+    salaryRate,
+    monthlySalary,
+    dailyRate,
+    holidayPaid,
     overtimeRate,
     monthKey,
     daysInMonth,

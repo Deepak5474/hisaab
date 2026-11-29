@@ -13,7 +13,12 @@ import {
   UserCheck,
   X,
 } from "lucide-react";
-import { computeStaffMonthSummary, getDaysInMonth } from "@/lib/attendance";
+import {
+  computeStaffMonthSummary,
+  formatStaffRateText,
+  getDaysInMonth,
+  getStaffRate,
+} from "@/lib/attendance";
 import { ATTENDANCE_STATUSES, WEEKDAY_LABELS } from "@/lib/constants";
 import {
   formatDaysCount,
@@ -403,9 +408,13 @@ export function AttendanceTab({
                     <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--h-muted)]">
                       {t.selectStaff}
                     </span>
-                    {activeStaff.monthlySalary ? (
+                    {getStaffRate(activeStaff) !== null ? (
                       <span className="text-[11px] font-semibold text-[var(--h-accent-text)]">
-                        Salary: {formatINR(activeStaff.monthlySalary)}/mo
+                        {formatStaffRateText(
+                          activeStaff.salaryType,
+                          getStaffRate(activeStaff),
+                          data.language
+                        )}
                       </span>
                     ) : null}
                   </div>
@@ -486,7 +495,9 @@ export function AttendanceTab({
                         {t.workingDaysLabel(activeStaff.name)}
                       </p>
                       <p className="text-[11px] text-[var(--h-muted)]">
-                        {t.workingDaysFormula}
+                        {activeStaff.holidayPaid
+                          ? t.workingDaysFormula
+                          : "Present + (Half Day × 0.5)"}
                       </p>
                     </div>
                     <div className="text-right">

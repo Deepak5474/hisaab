@@ -13,7 +13,11 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { computeStaffMonthSummary } from "@/lib/attendance";
+import {
+  computeStaffMonthSummary,
+  formatStaffRateText,
+  getStaffRate,
+} from "@/lib/attendance";
 import {
   formatDaysCount,
   formatFriendlyDate,
@@ -262,9 +266,11 @@ export function StaffDetailView({
                 </span>
               )}
               <span>
-                {member.monthlySalary
-                  ? `${formatINR(member.monthlySalary)}/${t.perMonth}`
-                  : t.noSalarySet}
+                {formatStaffRateText(
+                  member.salaryType,
+                  getStaffRate(member),
+                  language
+                )}
               </span>
               {member.overtimeRate ? (
                 <span className="text-[var(--h-info-text)]">

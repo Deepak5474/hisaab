@@ -78,6 +78,12 @@ export interface AppStrings {
   hoursLabel: string;
   ratePerHourLabel: string;
   bonusAmountLabel: string;
+  salaryTypeLabel: string;
+  salaryTypeMonthly: string;
+  salaryTypeDaily: string;
+  holidayPaidQuestion: string;
+  excelBtn: string;
+  pdfBtn: string;
 
   // Salary Slip
   slipHeading: string;
@@ -209,6 +215,12 @@ const HINGLISH: AppStrings = {
   hoursLabel: "Ghante (Hours)",
   ratePerHourLabel: "Rate per Hour (₹)",
   bonusAmountLabel: "Bonus Amount (₹)",
+  salaryTypeLabel: "Salary Type",
+  salaryTypeMonthly: "Mahina (Monthly)",
+  salaryTypeDaily: "Rozana (Per Day)",
+  holidayPaidQuestion: "Holiday ka paisa milega?",
+  excelBtn: "Excel",
+  pdfBtn: "PDF",
 
   slipHeading: "Salary Slip",
   slipOwner: "Owner",
@@ -337,6 +349,12 @@ const HINDI: AppStrings = {
   hoursLabel: "घंटे (Hours)",
   ratePerHourLabel: "प्रति घंटा रेट (₹)",
   bonusAmountLabel: "बोनस राशि (₹)",
+  salaryTypeLabel: "सैलरी का प्रकार",
+  salaryTypeMonthly: "महीना (Monthly)",
+  salaryTypeDaily: "रोज़ाना (Per Day)",
+  holidayPaidQuestion: "छुट्टी (Holiday) का पैसा मिलेगा?",
+  excelBtn: "Excel",
+  pdfBtn: "PDF",
 
   slipHeading: "सैलरी स्लिप",
   slipOwner: "मालिक",
