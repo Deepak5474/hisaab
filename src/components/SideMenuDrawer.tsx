@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { User } from "@supabase/supabase-js";
 import {
   Camera,
   Image as ImageIcon,
@@ -16,9 +15,11 @@ import {
   AppLanguage,
   AppTheme,
   HisaabData,
+  PlanSummary,
   SecurityConfig,
   SyncStatus,
 } from "@/types/hisaab";
+import type { CloudUserInfo } from "./CloudSyncCard";
 import { SettingsTab } from "./SettingsTab";
 
 interface SideMenuDrawerProps {
@@ -37,11 +38,14 @@ interface SideMenuDrawerProps {
   adminSecondsLeft: number;
   onLockAdminNow: () => void;
   onLockAppNow: () => void;
-  cloudUser: User | null;
+  cloudUser: CloudUserInfo | null;
   syncStatus: SyncStatus;
   isPasswordRecovery: boolean;
   onSyncNow: () => Promise<void>;
   onClearPasswordRecovery: () => void;
+  planSummary: PlanSummary;
+  onRefreshPlan: () => Promise<void>;
+  onLoggedOut: () => void;
 }
 
 export function SideMenuDrawer({
@@ -65,6 +69,9 @@ export function SideMenuDrawer({
   isPasswordRecovery,
   onSyncNow,
   onClearPasswordRecovery,
+  planSummary,
+  onRefreshPlan,
+  onLoggedOut,
 }: SideMenuDrawerProps) {
   const [rendered, setRendered] = useState(isOpen);
   const [visible, setVisible] = useState(false);
@@ -315,6 +322,9 @@ export function SideMenuDrawer({
                 isPasswordRecovery={isPasswordRecovery}
                 onSyncNow={onSyncNow}
                 onClearPasswordRecovery={onClearPasswordRecovery}
+                planSummary={planSummary}
+                onRefreshPlan={onRefreshPlan}
+                onLoggedOut={onLoggedOut}
               />
             </div>
           </aside>

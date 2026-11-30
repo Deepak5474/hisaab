@@ -1,19 +1,21 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { User } from "@supabase/supabase-js";
 import {
   AlertTriangle,
   BellRing,
   Check,
   CheckCircle2,
+  Crown,
   Download,
   FileSpreadsheet,
   History,
   KeyRound,
   Languages,
   Lock,
+  MessageCircle,
   Palette,
+  RefreshCw,
   ShieldCheck,
   Smartphone,
   Trash2,
@@ -34,15 +36,22 @@ import {
   buildMonthCsv,
   sanitizeHisaabData,
 } from "@/lib/storage";
+import {
+  buildRenewWhatsAppUrl,
+  formatPlanDateDDMMYYYY,
+  formatPlanStatusText,
+} from "@/lib/subscription";
 import { APP_THEMES, getThemeDesc, getThemeLabel } from "@/lib/themes";
 import {
   AppLanguage,
   AppTheme,
   HisaabData,
+  PlanSummary,
   SecurityConfig,
   SyncStatus,
 } from "@/types/hisaab";
-import { CloudSyncCard } from "./CloudSyncCard";
+import { AdminSubscriptionsPanel } from "./AdminSubscriptionsPanel";
+import { CloudSyncCard, CloudUserInfo } from "./CloudSyncCard";
 import { MonthNavigator } from "./MonthNavigator";
 
 interface SettingsTabProps {
@@ -58,11 +67,14 @@ interface SettingsTabProps {
   adminSecondsLeft: number;
   onLockAdminNow: () => void;
   onLockAppNow: () => void;
-  cloudUser: User | null;
+  cloudUser: CloudUserInfo | null;
   syncStatus: SyncStatus;
   isPasswordRecovery: boolean;
   onSyncNow: () => Promise<void>;
   onClearPasswordRecovery: () => void;
+  planSummary: PlanSummary;
+  onRefreshPlan: () => Promise<void>;
+  onLoggedOut: () => void;
 }
 
 function triggerFileDownload(
@@ -119,7 +131,11 @@ export function SettingsTab({
   isPasswordRecovery,
   onSyncNow,
   onClearPasswordRecovery,
+  planSummary,
+  onRefreshPlan,
+  onLoggedOut,
 }: SettingsTabProps) {
+  const [refreshingPlan, setRefreshingPlan] = useState(false);
   const t = getStrings(data.language);
   const now = new Date();
   const [csvYear, setCsvYear] = useState(now.getFullYear());
@@ -357,6 +373,69 @@ export function SettingsTab({
         </div>
       )}
 
+      {/* Subscription / Plan Status */}
+      {cloudUser && (
+        <div className="h-glass-surface space-y-3 p-4">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h3 className="flex items-center gap-2 text-base font-bold text-[var(--h-text)]">
+                <Crown className="h-4 w-4 text-[var(--h-accent-text)]" />
+                Hisaab Plan (Rs 49/mahina)
+              </h3>
+              <p className="mt-0.5 text-sm font-extrabold text-[var(--h-accent-text)]">
+                {formatPlanStatusText(planSummary)}
+              </p>
+              {planSummary.endAtIso && planSummary.state !== "active" && (
+                <p className="text-[11px] text-[var(--h-muted)]">
+                  End Date: {formatPlanDateDDMMYYYY(planSummary.endAtIso)}
+                  {planSummary.fromCache ? " • Cached offline" : ""}
+                </p>
+              )}
+            </div>
+
+            <button
+              type="button"
+              disabled={refreshingPlan}
+              onClick={async () => {
+                setRefreshingPlan(true);
+                try {
+                  await onRefreshPlan();
+                } finally {
+                  setRefreshingPlan(false);
+                }
+              }}
+              aria-label="Refresh plan status"
+              className="h-subtle flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border text-[var(--h-text)] transition active:scale-95 disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${refreshingPlan ? "animate-spin" : ""}`}
+              />
+            </button>
+          </div>
+
+          {(planSummary.state !== "active" || planSummary.isExpiringSoon) &&
+            !planSummary.isAdmin && (
+              <a
+                href={buildRenewWhatsAppUrl(cloudUser.email)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="h-accent-btn flex h-10 w-full items-center justify-center gap-2 rounded-xl text-xs font-extrabold transition active:scale-[0.98]"
+              >
+                <MessageCircle className="h-4 w-4" />
+                WhatsApp pe Plan Renew Karein (Rs 49/mahina)
+              </a>
+            )}
+        </div>
+      )}
+
+      {/* Admin Subscriptions Section (only visible to admin email) */}
+      {planSummary.isAdmin && (
+        <AdminSubscriptionsPanel
+          language={data.language}
+          onSelfSubscriptionUpdated={onRefreshPlan}
+        />
+      )}
+
       {/* Cloud Sync & Login */}
       <CloudSyncCard
         user={cloudUser}
@@ -365,6 +444,7 @@ export function SettingsTab({
         language={data.language}
         onSyncNow={onSyncNow}
         onClearPasswordRecovery={onClearPasswordRecovery}
+        onLoggedOut={onLoggedOut}
       />
 
       {/* Theme Selector (5 choices with small colour previews) */}

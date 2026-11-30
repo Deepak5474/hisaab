@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import type { User } from "@supabase/supabase-js";
 import {
   Cloud,
   CloudOff,
@@ -12,13 +11,19 @@ import {
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import { AppLanguage, SyncStatus } from "@/types/hisaab";
 
+export interface CloudUserInfo {
+  id: string;
+  email?: string | null;
+}
+
 interface CloudSyncCardProps {
-  user: User | null;
+  user: CloudUserInfo | null;
   syncStatus: SyncStatus;
   isPasswordRecovery: boolean;
   language: AppLanguage;
   onSyncNow: () => Promise<void>;
   onClearPasswordRecovery: () => void;
+  onLoggedOut?: () => void;
 }
 
 export function CloudSyncCard({
@@ -28,6 +33,7 @@ export function CloudSyncCard({
   language,
   onSyncNow,
   onClearPasswordRecovery,
+  onLoggedOut,
 }: CloudSyncCardProps) {
   const isHindi = language === "hindi";
   const configured = isSupabaseConfigured();
@@ -165,11 +171,13 @@ export function CloudSyncCard({
 
   const handleLogout = async () => {
     const client = getSupabaseClient();
-    if (!client) return;
     setBusy(true);
     setMsg(null);
     try {
-      await client.auth.signOut();
+      if (client) {
+        await client.auth.signOut();
+      }
+      onLoggedOut?.();
     } finally {
       setBusy(false);
     }

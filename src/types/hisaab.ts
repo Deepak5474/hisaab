@@ -145,6 +145,26 @@ export type AppTheme =
 
 export type SyncStatus = "synced" | "syncing" | "offline";
 
+export type SubscriptionStatus = "trial" | "active" | "expired";
+
+export interface SubscriptionRecord {
+  user_id: string;
+  email: string | null;
+  status: SubscriptionStatus;
+  trial_ends_at: string | null;
+  paid_until: string | null;
+  updated_at: string | null;
+}
+
+export interface PlanSummary {
+  state: SubscriptionStatus;
+  endAtIso: string | null;
+  daysLeft: number;
+  isExpiringSoon: boolean;
+  isAdmin: boolean;
+  fromCache: boolean;
+}
+
 export interface HisaabData {
   version: 8;
   updatedAt: string; // ISO timestamp for last-write-wins cloud sync

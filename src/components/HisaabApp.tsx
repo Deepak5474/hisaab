@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { User } from "@supabase/supabase-js";
 import {
+  AlertTriangle,
   BellRing,
   CalendarDays,
   Cloud,
   IndianRupee,
   Menu,
+  MessageCircle,
   RefreshCw,
   Users,
   WifiOff,
@@ -22,6 +23,16 @@ import {
   loadHisaabData,
   saveHisaabData,
 } from "@/lib/storage";
+import {
+  buildRenewWhatsAppUrl,
+  clearCachedAuthUser,
+  clearCachedSubscription,
+  computePlanSummary,
+  fetchOwnSubscription,
+  loadCachedAuthUser,
+  loadCachedSubscription,
+  saveCachedAuthUser,
+} from "@/lib/subscription";
 import {
   getSupabaseClient,
   pushCloudAppData,
@@ -39,15 +50,19 @@ import {
   HisaabData,
   SalaryType,
   SecurityConfig,
+  SubscriptionRecord,
   SyncStatus,
 } from "@/types/hisaab";
 import { AdminPinModal } from "./AdminPinModal";
 import { AttendanceSubView, AttendanceTab } from "./AttendanceTab";
+import { AuthLoginScreen } from "./AuthLoginScreen";
+import type { CloudUserInfo } from "./CloudSyncCard";
 import { KharchaTab } from "./KharchaTab";
 import { PinLockScreen } from "./PinLockScreen";
 import { PinSetupScreen } from "./PinSetupScreen";
 import { SideMenuDrawer } from "./SideMenuDrawer";
 import { StaffTab } from "./StaffTab";
+import { SubscriptionExpiredScreen } from "./SubscriptionExpiredScreen";
 
 const BACKGROUND_LOCK_MS = 2 * 60 * 1000; // 2 minutes
 const ADMIN_UNLOCK_MS = 2 * 60 * 1000; // 2 minutes
@@ -79,12 +94,17 @@ export function HisaabApp() {
   const [hydrated, setHydrated] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
 
-  const [cloudUser, setCloudUser] = useState<User | null>(null);
+  const [cloudUser, setCloudUser] = useState<CloudUserInfo | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [subscriptionRecord, setSubscriptionRecord] =
+    useState<SubscriptionRecord | null>(null);
+  const [subscriptionFromCache, setSubscriptionFromCache] = useState(false);
+  const [subscriptionChecked, setSubscriptionChecked] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>("offline");
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
 
   const latestDataRef = useRef<HisaabData>(EMPTY_HISAAB_DATA);
-  const cloudUserRef = useRef<User | null>(null);
+  const cloudUserRef = useRef<CloudUserInfo | null>(null);
   const pushTimerRef = useRef<number | null>(null);
   const hasPendingPushRef = useRef(false);
 
@@ -204,26 +224,29 @@ export function HisaabApp() {
     cloudUserRef.current = cloudUser;
   }, [cloudUser]);
 
-  const flushCloudPush = useCallback(async (userOverride?: User | null) => {
-    const user = userOverride ?? cloudUserRef.current;
-    const client = getSupabaseClient();
-    if (!client || !user) return;
-    if (pushTimerRef.current !== null) {
-      window.clearTimeout(pushTimerRef.current);
-      pushTimerRef.current = null;
-    }
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      setSyncStatus("offline");
-      return;
-    }
-    hasPendingPushRef.current = false;
-    setSyncStatus("syncing");
-    const ok = await pushCloudAppData(client, user.id, latestDataRef.current);
-    setSyncStatus(ok ? "synced" : "offline");
-    if (!ok) {
-      hasPendingPushRef.current = true;
-    }
-  }, []);
+  const flushCloudPush = useCallback(
+    async (userOverride?: CloudUserInfo | null) => {
+      const user = userOverride ?? cloudUserRef.current;
+      const client = getSupabaseClient();
+      if (!client || !user) return;
+      if (pushTimerRef.current !== null) {
+        window.clearTimeout(pushTimerRef.current);
+        pushTimerRef.current = null;
+      }
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        setSyncStatus("offline");
+        return;
+      }
+      hasPendingPushRef.current = false;
+      setSyncStatus("syncing");
+      const ok = await pushCloudAppData(client, user.id, latestDataRef.current);
+      setSyncStatus(ok ? "synced" : "offline");
+      if (!ok) {
+        hasPendingPushRef.current = true;
+      }
+    },
+    []
+  );
 
   const scheduleCloudPush = useCallback(() => {
     const user = cloudUserRef.current;
@@ -244,37 +267,99 @@ export function HisaabApp() {
     }, 1200);
   }, [flushCloudPush]);
 
-  const runCloudSync = useCallback(async (userOverride?: User | null) => {
-    const user = userOverride ?? cloudUserRef.current;
-    const client = getSupabaseClient();
-    if (!client || !user) {
-      setSyncStatus("offline");
-      return;
-    }
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      setSyncStatus("offline");
-      return;
-    }
+  const refreshSubscription = useCallback(
+    async (userOverride?: CloudUserInfo | null) => {
+      const user = userOverride ?? cloudUserRef.current;
+      if (!user) {
+        setSubscriptionRecord(null);
+        setSubscriptionFromCache(false);
+        setSubscriptionChecked(true);
+        return;
+      }
+
+      const cached = loadCachedSubscription(user.id);
+      if (cached) {
+        setSubscriptionRecord(cached);
+        setSubscriptionFromCache(true);
+      }
+
+      const client = getSupabaseClient();
+      if (!client || (typeof navigator !== "undefined" && !navigator.onLine)) {
+        setSubscriptionChecked(true);
+        return;
+      }
+
+      const res = await fetchOwnSubscription(client, user.id);
+      if (res.record) {
+        setSubscriptionRecord(res.record);
+        setSubscriptionFromCache(false);
+      } else if (!cached && !res.offline) {
+        // Fallback if trigger row is not present yet
+        setSubscriptionRecord(null);
+        setSubscriptionFromCache(false);
+      }
+      setSubscriptionChecked(true);
+    },
+    []
+  );
+
+  const runCloudSync = useCallback(
+    async (userOverride?: CloudUserInfo | null) => {
+      const user = userOverride ?? cloudUserRef.current;
+      const client = getSupabaseClient();
+      if (!client || !user) {
+        setSyncStatus("offline");
+        return;
+      }
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        setSyncStatus("offline");
+        return;
+      }
+      if (pushTimerRef.current !== null) {
+        window.clearTimeout(pushTimerRef.current);
+        pushTimerRef.current = null;
+      }
+      hasPendingPushRef.current = false;
+      setSyncStatus("syncing");
+      const result = await syncWithSupabase(
+        client,
+        user.id,
+        latestDataRef.current
+      );
+      if (result.source === "pulled") {
+        latestDataRef.current = result.data;
+        saveHisaabData(result.data);
+        setData(result.data);
+        applyThemeToDocument(result.data.theme);
+        setSelectedStaffId((prev) =>
+          result.data.staff.some((s) => s.id === prev)
+            ? prev
+            : result.data.staff[0]?.id ?? DEFAULT_MAIN_STAFF_ID
+        );
+        setIsAppLocked(Boolean(result.data.security));
+      }
+      setSyncStatus(result.status);
+    },
+    []
+  );
+
+  const handleLoggedOut = useCallback(() => {
     if (pushTimerRef.current !== null) {
       window.clearTimeout(pushTimerRef.current);
       pushTimerRef.current = null;
     }
     hasPendingPushRef.current = false;
-    setSyncStatus("syncing");
-    const result = await syncWithSupabase(client, user.id, latestDataRef.current);
-    if (result.source === "pulled") {
-      latestDataRef.current = result.data;
-      saveHisaabData(result.data);
-      setData(result.data);
-      applyThemeToDocument(result.data.theme);
-      setSelectedStaffId((prev) =>
-        result.data.staff.some((s) => s.id === prev)
-          ? prev
-          : result.data.staff[0]?.id ?? DEFAULT_MAIN_STAFF_ID
-      );
-      setIsAppLocked(Boolean(result.data.security));
-    }
-    setSyncStatus(result.status);
+    clearCachedAuthUser();
+    clearCachedSubscription();
+    setCloudUser(null);
+    cloudUserRef.current = null;
+    setSubscriptionRecord(null);
+    setSubscriptionFromCache(false);
+    setSubscriptionChecked(false);
+    setSyncStatus("offline");
+    setIsSideMenuOpen(false);
+    setAdminUnlockedUntil(null);
+    setPendingAdminAction(null);
   }, []);
 
   useEffect(() => {
@@ -282,21 +367,63 @@ export function HisaabApp() {
     const client = getSupabaseClient();
     if (!client) {
       setSyncStatus("offline");
+      setAuthChecked(true);
+      setSubscriptionChecked(true);
       return;
     }
 
     let cancelled = false;
 
+    const activateUser = async (userInfo: CloudUserInfo, onlineSync: boolean) => {
+      setCloudUser(userInfo);
+      cloudUserRef.current = userInfo;
+      saveCachedAuthUser({ id: userInfo.id, email: userInfo.email ?? null });
+
+      const cachedSub = loadCachedSubscription(userInfo.id);
+      if (cachedSub) {
+        setSubscriptionRecord(cachedSub);
+        setSubscriptionFromCache(true);
+        setSubscriptionChecked(true);
+      }
+
+      if (onlineSync) {
+        await Promise.all([refreshSubscription(userInfo), runCloudSync(userInfo)]);
+      } else {
+        setSubscriptionChecked(true);
+        setSyncStatus("offline");
+      }
+    };
+
     const initAuth = async () => {
       const { data: sessionRes } = await client.auth.getSession();
       if (cancelled) return;
-      const user = sessionRes.session?.user ?? null;
-      setCloudUser(user);
-      cloudUserRef.current = user;
-      if (user) {
-        await runCloudSync(user);
+      const sessionUser = sessionRes.session?.user ?? null;
+
+      if (sessionUser) {
+        await activateUser(
+          { id: sessionUser.id, email: sessionUser.email ?? null },
+          typeof navigator === "undefined" ? true : navigator.onLine
+        );
+      } else if (typeof navigator !== "undefined" && !navigator.onLine) {
+        const cachedUser = loadCachedAuthUser();
+        if (cachedUser) {
+          await activateUser(cachedUser, false);
+        } else {
+          setSubscriptionChecked(true);
+          setSyncStatus("offline");
+        }
       } else {
+        clearCachedAuthUser();
+        clearCachedSubscription();
+        setCloudUser(null);
+        cloudUserRef.current = null;
+        setSubscriptionRecord(null);
+        setSubscriptionChecked(true);
         setSyncStatus("offline");
+      }
+
+      if (!cancelled) {
+        setAuthChecked(true);
       }
     };
 
@@ -304,38 +431,50 @@ export function HisaabApp() {
 
     const { data: authListener } = client.auth.onAuthStateChange(
       (event, session) => {
-        const nextUser = session?.user ?? null;
-        setCloudUser(nextUser);
-        cloudUserRef.current = nextUser;
+        const nextSessionUser = session?.user ?? null;
         if (event === "PASSWORD_RECOVERY") {
           setIsPasswordRecovery(true);
           setIsSideMenuOpen(true);
         }
-        if (nextUser) {
-          void runCloudSync(nextUser);
-        } else {
-          if (pushTimerRef.current !== null) {
-            window.clearTimeout(pushTimerRef.current);
-            pushTimerRef.current = null;
-          }
-          hasPendingPushRef.current = false;
-          setSyncStatus("offline");
+
+        if (nextSessionUser) {
+          const info: CloudUserInfo = {
+            id: nextSessionUser.id,
+            email: nextSessionUser.email ?? null,
+          };
+          setCloudUser(info);
+          cloudUserRef.current = info;
+          saveCachedAuthUser({ id: info.id, email: info.email ?? null });
+          setAuthChecked(true);
+          void refreshSubscription(info);
+          void runCloudSync(info);
+        } else if (event === "SIGNED_OUT") {
+          handleLoggedOut();
+          setAuthChecked(true);
         }
       }
     );
 
     const handleOnline = () => {
-      if (!cloudUserRef.current) return;
+      const user = cloudUserRef.current;
+      if (!user) return;
+      void refreshSubscription(user);
       if (hasPendingPushRef.current) {
-        void flushCloudPush(cloudUserRef.current);
+        void flushCloudPush(user);
       } else {
-        void runCloudSync(cloudUserRef.current);
+        void runCloudSync(user);
       }
     };
 
     const handleVisibilityOrHide = () => {
-      if (document.hidden && hasPendingPushRef.current && cloudUserRef.current) {
-        void flushCloudPush(cloudUserRef.current);
+      const user = cloudUserRef.current;
+      if (!user) return;
+      if (document.hidden) {
+        if (hasPendingPushRef.current) {
+          void flushCloudPush(user);
+        }
+      } else if (typeof navigator === "undefined" || navigator.onLine) {
+        void refreshSubscription(user);
       }
     };
 
@@ -354,7 +493,7 @@ export function HisaabApp() {
         pushTimerRef.current = null;
       }
     };
-  }, [hydrated, flushCloudPush, runCloudSync]);
+  }, [hydrated, flushCloudPush, refreshSubscription, runCloudSync, handleLoggedOut]);
 
   const updateData = (updater: (prev: HisaabData) => HisaabData) => {
     setData((prev) => {
@@ -811,8 +950,27 @@ export function HisaabApp() {
   }, [data.staff, data.staffAttendance, todayKey]);
 
   const t = getStrings(data.language);
+  const planSummary = useMemo(
+    () =>
+      computePlanSummary(
+        subscriptionRecord,
+        cloudUser?.email ?? null,
+        subscriptionFromCache
+      ),
+    [subscriptionRecord, cloudUser?.email, subscriptionFromCache]
+  );
 
-  if (!hydrated) {
+  const hasExistingLocalData =
+    data.expenses.length > 0 ||
+    data.staff.length > 1 ||
+    data.advances.length > 0 ||
+    data.overtimeEntries.length > 0 ||
+    data.bonusEntries.length > 0 ||
+    Object.values(data.staffAttendance).some(
+      (m) => Object.keys(m).length > 0
+    );
+
+  if (!hydrated || !authChecked || (cloudUser && !subscriptionChecked)) {
     return (
       <div className="min-h-dvh px-4 py-8">
         <div className="mx-auto max-w-md space-y-3">
@@ -824,35 +982,62 @@ export function HisaabApp() {
     );
   }
 
-  if (!data.security) {
-    const hasExistingData =
-      data.expenses.length > 0 ||
-      data.staff.length > 1 ||
-      data.advances.length > 0 ||
-      data.overtimeEntries.length > 0 ||
-      data.bonusEntries.length > 0 ||
-      Object.values(data.staffAttendance).some(
-        (m) => Object.keys(m).length > 0
-      );
-
+  if (!cloudUser) {
     return (
-      <PinSetupScreen
-        hasExistingData={hasExistingData}
-        onComplete={(security) => {
-          handleUpdateSecurity(security);
-          setIsAppLocked(false);
+      <AuthLoginScreen
+        hasExistingData={hasExistingLocalData}
+        language={data.language}
+        onSetLanguage={(language) => {
+          setData((prev) => {
+            const next = { ...prev, language };
+            latestDataRef.current = next;
+            saveHisaabData(next);
+            return next;
+          });
         }}
       />
     );
   }
 
-  if (isAppLocked) {
+  if (data.security && isAppLocked) {
     return (
       <PinLockScreen
         security={data.security}
         onUnlock={() => setIsAppLocked(false)}
         onResetSecurity={(nextSecurity) => {
           handleUpdateSecurity(nextSecurity);
+          setIsAppLocked(false);
+        }}
+      />
+    );
+  }
+
+  if (planSummary.state === "expired" && !planSummary.isAdmin) {
+    return (
+      <SubscriptionExpiredScreen
+        email={cloudUser.email ?? null}
+        data={data}
+        planSummary={planSummary}
+        onRefreshPlan={() => refreshSubscription()}
+        onLoggedOut={handleLoggedOut}
+      />
+    );
+  }
+
+  if (!data.security) {
+    return (
+      <PinSetupScreen
+        hasExistingData={hasExistingLocalData}
+        loggedInEmail={cloudUser.email ?? null}
+        onLogout={async () => {
+          const client = getSupabaseClient();
+          if (client) {
+            await client.auth.signOut();
+          }
+          handleLoggedOut();
+        }}
+        onComplete={(security) => {
+          handleUpdateSecurity(security);
           setIsAppLocked(false);
         }}
       />
@@ -944,6 +1129,37 @@ export function HisaabApp() {
 
         {/* Scrollable Content */}
         <main className="flex-1 px-4 pb-24 pt-4">
+          {!planSummary.isAdmin &&
+            planSummary.state !== "expired" &&
+            planSummary.isExpiringSoon && (
+              <div
+                style={{
+                  backgroundColor: "var(--h-danger-soft)",
+                  borderColor: "var(--h-danger-border)",
+                  color: "var(--h-danger-text)",
+                }}
+                className="mb-4 flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5"
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  <p className="text-xs font-bold leading-snug">
+                    {planSummary.state === "trial"
+                      ? `Free Trial ${planSummary.daysLeft} din mein khatam hoga! Rs 49/mahina mein chalu karein.`
+                      : `Aapka plan ${planSummary.daysLeft} din mein khatam hoga! Rs 49/mahina mein renew karein.`}
+                  </p>
+                </div>
+                <a
+                  href={buildRenewWhatsAppUrl(cloudUser.email)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="h-accent-btn flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold transition active:scale-95"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  Renew
+                </a>
+              </div>
+            )}
+
           {unmarkedTodayCount > 0 &&
             !(activeTab === "attendance" && attendanceSubView === "haziri") && (
               <div
@@ -1106,6 +1322,9 @@ export function HisaabApp() {
         isPasswordRecovery={isPasswordRecovery}
         onSyncNow={() => runCloudSync()}
         onClearPasswordRecovery={() => setIsPasswordRecovery(false)}
+        planSummary={planSummary}
+        onRefreshPlan={() => refreshSubscription()}
+        onLoggedOut={handleLoggedOut}
       />
 
       {pendingAdminAction && data.security && (
