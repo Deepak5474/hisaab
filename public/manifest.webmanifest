@@ -1,25 +1,33 @@
 {
-  "name": "Hisaab — Attendance & Kharcha",
+  "id": "/",
+  "name": "Hisaab",
   "short_name": "Hisaab",
-  "description": "Simple offline mobile-first Attendance aur Kharcha tracker in Hinglish.",
+  "description": "Staff haziri, salary, advance aur rozana kharcha hisab — bina internet bhi chale.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#020617",
   "theme_color": "#020617",
+  "categories": ["business", "finance", "productivity"],
   "icons": [
     {
       "src": "/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "/icons/icon.svg",

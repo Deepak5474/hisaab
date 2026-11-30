@@ -23,6 +23,7 @@ import {
   loadHisaabData,
   saveHisaabData,
 } from "@/lib/storage";
+import { usePwaInstall } from "@/lib/pwaInstall";
 import {
   buildRenewWhatsAppUrl,
   clearCachedAuthUser,
@@ -58,8 +59,10 @@ import { AttendanceSubView, AttendanceTab } from "./AttendanceTab";
 import { AuthLoginScreen } from "./AuthLoginScreen";
 import type { CloudUserInfo } from "./CloudSyncCard";
 import { KharchaTab } from "./KharchaTab";
+import { LaunchSplash } from "./LaunchSplash";
 import { PinLockScreen } from "./PinLockScreen";
 import { PinSetupScreen } from "./PinSetupScreen";
+import { PwaInstallBanner } from "./PwaInstallBanner";
 import { SideMenuDrawer } from "./SideMenuDrawer";
 import { StaffTab } from "./StaffTab";
 import { SubscriptionExpiredScreen } from "./SubscriptionExpiredScreen";
@@ -92,7 +95,14 @@ export function HisaabApp() {
   );
   const [data, setData] = useState<HisaabData>(EMPTY_HISAAB_DATA);
   const [hydrated, setHydrated] = useState(false);
+  const [splashDone, setSplashDone] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
+  const pwaInstall = usePwaInstall();
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSplashDone(true), 450);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const [cloudUser, setCloudUser] = useState<CloudUserInfo | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -970,32 +980,40 @@ export function HisaabApp() {
       (m) => Object.keys(m).length > 0
     );
 
-  if (!hydrated || !authChecked || (cloudUser && !subscriptionChecked)) {
-    return (
-      <div className="min-h-dvh px-4 py-8">
-        <div className="mx-auto max-w-md space-y-3">
-          <div className="h-glass-surface h-20 animate-pulse" />
-          <div className="h-glass-surface h-14 animate-pulse" />
-          <div className="h-glass-surface h-64 animate-pulse" />
-        </div>
-      </div>
-    );
+  if (
+    !hydrated ||
+    !authChecked ||
+    (cloudUser && !subscriptionChecked) ||
+    !splashDone
+  ) {
+    return <LaunchSplash />;
   }
 
   if (!cloudUser) {
     return (
-      <AuthLoginScreen
-        hasExistingData={hasExistingLocalData}
-        language={data.language}
-        onSetLanguage={(language) => {
-          setData((prev) => {
-            const next = { ...prev, language };
-            latestDataRef.current = next;
-            saveHisaabData(next);
-            return next;
-          });
-        }}
-      />
+      <>
+        {pwaInstall.showOneTimeBanner && (
+          <div className="mx-auto max-w-md px-4 pt-4">
+            <PwaInstallBanner
+              language={data.language}
+              onInstall={pwaInstall.promptInstall}
+              onDismiss={pwaInstall.dismissOneTimeBanner}
+            />
+          </div>
+        )}
+        <AuthLoginScreen
+          hasExistingData={hasExistingLocalData}
+          language={data.language}
+          onSetLanguage={(language) => {
+            setData((prev) => {
+              const next = { ...prev, language };
+              latestDataRef.current = next;
+              saveHisaabData(next);
+              return next;
+            });
+          }}
+        />
+      </>
     );
   }
 
@@ -1129,6 +1147,14 @@ export function HisaabApp() {
 
         {/* Scrollable Content */}
         <main className="flex-1 px-4 pb-24 pt-4">
+          {pwaInstall.showOneTimeBanner && (
+            <PwaInstallBanner
+              language={data.language}
+              onInstall={pwaInstall.promptInstall}
+              onDismiss={pwaInstall.dismissOneTimeBanner}
+            />
+          )}
+
           {!planSummary.isAdmin &&
             planSummary.state !== "expired" &&
             planSummary.isExpiringSoon && (
@@ -1325,6 +1351,8 @@ export function HisaabApp() {
         planSummary={planSummary}
         onRefreshPlan={() => refreshSubscription()}
         onLoggedOut={handleLoggedOut}
+        isPwaInstalled={pwaInstall.isInstalled}
+        onInstallApp={pwaInstall.promptInstall}
       />
 
       {pendingAdminAction && data.security && (

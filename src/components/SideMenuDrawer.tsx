@@ -46,6 +46,8 @@ interface SideMenuDrawerProps {
   planSummary: PlanSummary;
   onRefreshPlan: () => Promise<void>;
   onLoggedOut: () => void;
+  isPwaInstalled: boolean;
+  onInstallApp: () => Promise<"accepted" | "dismissed" | "unavailable">;
 }
 
 export function SideMenuDrawer({
@@ -72,6 +74,8 @@ export function SideMenuDrawer({
   planSummary,
   onRefreshPlan,
   onLoggedOut,
+  isPwaInstalled,
+  onInstallApp,
 }: SideMenuDrawerProps) {
   const [rendered, setRendered] = useState(isOpen);
   const [visible, setVisible] = useState(false);
@@ -325,6 +329,8 @@ export function SideMenuDrawer({
                 planSummary={planSummary}
                 onRefreshPlan={onRefreshPlan}
                 onLoggedOut={onLoggedOut}
+                isPwaInstalled={isPwaInstalled}
+                onInstallApp={onInstallApp}
               />
             </div>
           </aside>

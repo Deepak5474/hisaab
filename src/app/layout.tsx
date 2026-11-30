@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Hisaab — Attendance & Kharcha",
   description:
-    "Simple offline mobile-first Attendance aur Kharcha tracker in Hinglish with Indian Rupee (₹) support.",
+    "Staff haziri, salary, advance aur rozana kharcha hisab — bina internet bhi chale.",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
@@ -18,7 +18,13 @@ export const metadata: Metadata = {
       { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
       { url: "/icons/icon.svg", type: "image/svg+xml" },
     ],
-    apple: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+    apple: [
+      {
+        url: "/icons/apple-touch-icon.png",
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
   },
 };
 
@@ -30,7 +36,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var raw=localStorage.getItem("hisaab_app_data_v1");if(!raw)return;var d=JSON.parse(raw);var allowed={"dark_green":1,"light":1,"royal_blue":1,"kesariya":1,"ios_glass":1};if(d&&d.theme&&allowed[d.theme]){document.documentElement.setAttribute("data-theme",d.theme);}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{window.__hisaabInstallPrompt=null;window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__hisaabInstallPrompt=e;window.dispatchEvent(new Event("hisaab-pwa-prompt"));});var raw=localStorage.getItem("hisaab_app_data_v1");if(!raw)return;var d=JSON.parse(raw);var allowed={"dark_green":1,"light":1,"royal_blue":1,"kesariya":1,"ios_glass":1};if(d&&d.theme&&allowed[d.theme]){document.documentElement.setAttribute("data-theme",d.theme);}}catch(e){}})();`;
 
 export default function RootLayout({
   children,

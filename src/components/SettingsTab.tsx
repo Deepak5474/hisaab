@@ -75,6 +75,8 @@ interface SettingsTabProps {
   planSummary: PlanSummary;
   onRefreshPlan: () => Promise<void>;
   onLoggedOut: () => void;
+  isPwaInstalled: boolean;
+  onInstallApp: () => Promise<"accepted" | "dismissed" | "unavailable">;
 }
 
 function triggerFileDownload(
@@ -134,8 +136,11 @@ export function SettingsTab({
   planSummary,
   onRefreshPlan,
   onLoggedOut,
+  isPwaInstalled,
+  onInstallApp,
 }: SettingsTabProps) {
   const [refreshingPlan, setRefreshingPlan] = useState(false);
+  const [showInstallFallback, setShowInstallFallback] = useState(false);
   const t = getStrings(data.language);
   const now = new Date();
   const [csvYear, setCsvYear] = useState(now.getFullYear());
@@ -810,28 +815,51 @@ export function SettingsTab({
         />
       </div>
 
-      {/* PWA Home Screen Tip */}
-      <div className="h-glass-surface p-4">
-        <div className="flex items-start gap-3">
-          <div className="h-accent-pill flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
-            <Smartphone className="h-5 w-5" />
+      {/* PWA Install Card (hidden when already installed in standalone mode) */}
+      {!isPwaInstalled && (
+        <div className="h-glass-surface space-y-3 p-4">
+          <div className="flex items-start gap-3">
+            <div className="h-accent-pill flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
+              <Smartphone className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-[var(--h-text)]">
+                Phone par App Install Karein
+              </h3>
+              <p className="mt-1 text-xs leading-relaxed text-[var(--h-muted)]">
+                Bina Chrome address bar ke seedhe real Android app ki tarah
+                kholne aur offline chalane ke liye install karein.
+              </p>
+            </div>
           </div>
-          <div>
-            <h3 className="text-sm font-bold text-[var(--h-text)]">
-              Android Home Screen par Install Karein
-            </h3>
-            <p className="mt-1 text-xs leading-relaxed text-[var(--h-muted)]">
-              Chrome mein upar right corner ke <strong>⋮</strong> menu par tap
+
+          <button
+            type="button"
+            onClick={async () => {
+              const outcome = await onInstallApp();
+              if (outcome === "unavailable") {
+                setShowInstallFallback(true);
+              }
+            }}
+            className="h-accent-btn flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-sm font-extrabold transition active:scale-[0.98]"
+          >
+            <Download className="h-4 w-4" />
+            App Install karein
+          </button>
+
+          {showInstallFallback && (
+            <p className="h-subtle rounded-xl border px-3 py-2 text-[11px] leading-relaxed text-[var(--h-muted)]">
+              Chrome mein upar right corner ke{" "}
+              <strong className="text-[var(--h-text)]">⋮</strong> menu par tap
               karein aur{" "}
               <strong className="text-[var(--h-text)]">
-                Add to Home screen / Install app
+                Install app / Add to Home screen
               </strong>{" "}
-              chunein. Data sirf aapke phone mein save hota hai — bina internet
-              bhi chalega!
+              chunein (iPhone Safari mein Share → Add to Home Screen).
             </p>
-          </div>
+          )}
         </div>
-      </div>
+      )}
 
       {/* Clear All Data */}
       <div
