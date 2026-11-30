@@ -8,6 +8,8 @@ export interface AppStrings {
   navSettings: string;
   offlineBadge: string;
   localSavedBadge: string;
+  syncedBadge: string;
+  syncingBadge: string;
   tabAttendanceTitle: string;
   tabAttendanceSubtitle: string;
   tabStaffTitle: string;
@@ -148,6 +150,8 @@ const HINGLISH: AppStrings = {
   navSettings: "Settings",
   offlineBadge: "Offline",
   localSavedBadge: "Local Saved",
+  syncedBadge: "Synced",
+  syncingBadge: "Syncing...",
   tabAttendanceTitle: "Hisaab",
   tabAttendanceSubtitle: "Staff Attendance, Haziri & Salary",
   tabStaffTitle: "Staff",
@@ -282,6 +286,8 @@ const HINDI: AppStrings = {
   navSettings: "सेटिंग्स",
   offlineBadge: "ऑफलाइन",
   localSavedBadge: "लोकल सेव्ड",
+  syncedBadge: "सिंक हो गया",
+  syncingBadge: "सिंक हो रहा...",
   tabAttendanceTitle: "हिसाब",
   tabAttendanceSubtitle: "स्टाफ हाज़िरी और सैलरी",
   tabStaffTitle: "स्टाफ",

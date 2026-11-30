@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, KeyRound, ShieldCheck } from "lucide-react";
+import { Check, Cloud, Copy, KeyRound, ShieldCheck } from "lucide-react";
 import {
   formatRecoveryCode,
   generateRecoveryCode,
   generateSaltHex,
   hashSecret,
 } from "@/lib/crypto";
+import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import { SecurityConfig } from "@/types/hisaab";
 
 interface PinSetupScreenProps {
@@ -38,6 +39,36 @@ export function PinSetupScreen({
   const [recoveryCodePlain, setRecoveryCodePlain] = useState("");
   const [acknowledged, setAcknowledged] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  // Optional cloud restore login on a new device
+  const [showCloudLogin, setShowCloudLogin] = useState(false);
+  const [cloudEmail, setCloudEmail] = useState("");
+  const [cloudPassword, setCloudPassword] = useState("");
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const [cloudMsg, setCloudMsg] = useState("");
+  const supabaseReady = isSupabaseConfigured();
+
+  const handleCloudSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const client = getSupabaseClient();
+    if (!client) return;
+    setCloudBusy(true);
+    setCloudMsg("");
+    try {
+      const { error } = await client.auth.signInWithPassword({
+        email: cloudEmail.trim(),
+        password: cloudPassword,
+      });
+      if (error) {
+        setCloudMsg(error.message);
+      } else {
+        setCloudPassword("");
+        setCloudMsg("Logged in! Syncing data...");
+      }
+    } finally {
+      setCloudBusy(false);
+    }
+  };
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -322,8 +353,58 @@ export function PinSetupScreen({
             >
               {isHashing ? "PIN Save Ho Raha Hai..." : "Aage Badhein"}
             </button>
+
+            {supabaseReady && (
+              <div className="border-t border-[var(--h-border)] pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowCloudLogin((prev) => !prev)}
+                  className="flex w-full items-center justify-center gap-1.5 text-xs font-bold text-[var(--h-accent-text)]"
+                >
+                  <Cloud className="h-3.5 w-3.5" />
+                  {showCloudLogin
+                    ? "Wapas Setup par jayein"
+                    : "Pehle se Supabase backup hai? Log In karein"}
+                </button>
+              </div>
+            )}
           </form>
-        ) : (
+        ) : null}
+
+        {step === "form" && showCloudLogin && supabaseReady && (
+          <form onSubmit={handleCloudSignIn} className="mt-3 space-y-2.5">
+            <input
+              type="email"
+              value={cloudEmail}
+              onChange={(e) => setCloudEmail(e.target.value)}
+              placeholder="Email address"
+              required
+              className="h-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+            />
+            <input
+              type="password"
+              value={cloudPassword}
+              onChange={(e) => setCloudPassword(e.target.value)}
+              placeholder="Password"
+              required
+              className="h-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+            />
+            {cloudMsg && (
+              <p className="text-xs font-semibold text-[var(--h-accent-text)]">
+                {cloudMsg}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={cloudBusy}
+              className="h-subtle flex h-11 w-full items-center justify-center rounded-xl border text-xs font-extrabold text-[var(--h-text)]"
+            >
+              {cloudBusy ? "Logging in..." : "Log In & Restore Data"}
+            </button>
+          </form>
+        )}
+
+        {step === "recovery" && (
           <div className="space-y-4">
             <div
               style={{

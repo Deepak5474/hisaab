@@ -143,8 +143,11 @@ export type AppTheme =
   | "kesariya"
   | "ios_glass";
 
+export type SyncStatus = "synced" | "syncing" | "offline";
+
 export interface HisaabData {
-  version: 7;
+  version: 8;
+  updatedAt: string; // ISO timestamp for last-write-wins cloud sync
   staff: StaffMember[];
   staffAttendance: Record<string, Record<string, AttendanceRecord>>;
   advances: AdvanceRecord[];

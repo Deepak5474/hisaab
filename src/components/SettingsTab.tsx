@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import type { User } from "@supabase/supabase-js";
 import {
   AlertTriangle,
   BellRing,
@@ -39,7 +40,9 @@ import {
   AppTheme,
   HisaabData,
   SecurityConfig,
+  SyncStatus,
 } from "@/types/hisaab";
+import { CloudSyncCard } from "./CloudSyncCard";
 import { MonthNavigator } from "./MonthNavigator";
 
 interface SettingsTabProps {
@@ -55,6 +58,11 @@ interface SettingsTabProps {
   adminSecondsLeft: number;
   onLockAdminNow: () => void;
   onLockAppNow: () => void;
+  cloudUser: User | null;
+  syncStatus: SyncStatus;
+  isPasswordRecovery: boolean;
+  onSyncNow: () => Promise<void>;
+  onClearPasswordRecovery: () => void;
 }
 
 function triggerFileDownload(
@@ -106,6 +114,11 @@ export function SettingsTab({
   adminSecondsLeft,
   onLockAdminNow,
   onLockAppNow,
+  cloudUser,
+  syncStatus,
+  isPasswordRecovery,
+  onSyncNow,
+  onClearPasswordRecovery,
 }: SettingsTabProps) {
   const t = getStrings(data.language);
   const now = new Date();
@@ -343,6 +356,16 @@ export function SettingsTab({
           <span>{statusMessage.text}</span>
         </div>
       )}
+
+      {/* Cloud Sync & Login */}
+      <CloudSyncCard
+        user={cloudUser}
+        syncStatus={syncStatus}
+        isPasswordRecovery={isPasswordRecovery}
+        language={data.language}
+        onSyncNow={onSyncNow}
+        onClearPasswordRecovery={onClearPasswordRecovery}
+      />
 
       {/* Theme Selector (5 choices with small colour previews) */}
       <div className="h-glass-surface space-y-3 p-4">

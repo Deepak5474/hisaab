@@ -39,8 +39,11 @@ export function createDefaultMainStaff(): StaffMember {
   };
 }
 
+export const EPOCH_ISO = "1970-01-01T00:00:00.000Z";
+
 export const EMPTY_HISAAB_DATA: HisaabData = {
-  version: 7,
+  version: 8,
+  updatedAt: EPOCH_ISO,
   staff: [createDefaultMainStaff()],
   staffAttendance: {
     [DEFAULT_MAIN_STAFF_ID]: {},
@@ -56,7 +59,7 @@ export const EMPTY_HISAAB_DATA: HisaabData = {
     businessName: undefined,
     mobile: undefined,
     photoDataUrl: undefined,
-    updatedAt: new Date().toISOString(),
+    updatedAt: EPOCH_ISO,
   },
   changeLog: [],
   language: "hinglish",
@@ -256,7 +259,7 @@ export function loadHisaabData(): HisaabData {
     if (
       parsed &&
       typeof parsed === "object" &&
-      (parsed as { version?: number }).version !== 7
+      (parsed as { version?: number }).version !== 8
     ) {
       saveHisaabData(sanitized);
     }
@@ -517,8 +520,25 @@ export function sanitizeHisaabData(raw: unknown): HisaabData {
   const cleanSecurity = sanitizeSecurityConfig(obj.security);
   const cleanProfile = sanitizeAdminProfile(obj.profile, cleanSecurity);
 
+  const hasMeaningfulExistingData =
+    Boolean(cleanSecurity) ||
+    cleanExpenses.length > 0 ||
+    cleanAdvances.length > 0 ||
+    cleanOvertime.length > 0 ||
+    cleanBonus.length > 0 ||
+    cleanStaff.length > 1 ||
+    Object.values(cleanStaffAttendance).some((m) => Object.keys(m).length > 0);
+
+  let updatedAt = EPOCH_ISO;
+  if (typeof obj.updatedAt === "string" && !Number.isNaN(Date.parse(obj.updatedAt))) {
+    updatedAt = obj.updatedAt;
+  } else if (hasMeaningfulExistingData) {
+    updatedAt = now;
+  }
+
   return {
-    version: 7,
+    version: 8,
+    updatedAt,
     staff: cleanStaff,
     staffAttendance: cleanStaffAttendance,
     advances: cleanAdvances,
